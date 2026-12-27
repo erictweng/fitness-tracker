@@ -104,4 +104,20 @@
 - [x] Eric — approved the mockup (go A)
 - [x] agent — built 1-9, 11, 12 with tests
 - [x] Eric — said ship; agent opened the PR from `calendar-fit`
-- [ ] Eric — say merge; try it on a real iPhone
+- [x] agent — merged PR #14 with Eric's OK to skip the review rule
+- [ ] Eric — try it on a real iPhone
+
+## Settings and month grid fixes (2026-12-27, branch `fix/settings-keep-choices`)
+- [x] agent — Goal, Logging and setup dropdowns keep the saved choice on screen (they jumped back, and a second Save stored the old one)
+- [x] agent — Changing the protein rule clears the amount, so "1" per lb can't become 1 gram a day
+- [x] agent — Tapping a day that hasn't come yet in the month grid does nothing (it opened a day from the week before)
+- [x] agent — Review fixes: weight chart with equal weigh-ins, History left open into a new week, Back after closing the add sheet, range links keep your place, "Manage foods" keeps the day, food names in the meal editor
+
+## Desktop layout (2026-12-27, branch `feat/desktop-layout`)
+- [x] agent — From 1024px: menu on the left, two columns on Calendar, Food and Weight, charts in a row on History, settings beside their list
+- [x] agent — Month grid shows dates on a desktop; hovering reads a day; sheets open as centered dialogs
+- [x] agent — Letting go of the mouse outside a sheet no longer closes it and loses what was typed
+- [x] agent — `DESIGN.md`; browser test for the desktop layout
+- [x] Derek — approved the look; live on Terra since 2026-12-27
+- [ ] Eric — review and merge the combined branch, `desktop-combined`
+- [x] agent — joined it with #14; phone unchanged, desktop checked at 1024 and 1440

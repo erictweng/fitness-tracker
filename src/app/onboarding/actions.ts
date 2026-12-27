@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { isValidTimeZone, todayFor } from "@/lib/profile";
 import { ageOn, isIsoDate } from "@/lib/domain/day";
+import { number } from "@/lib/form";
 import { ftInToCm, fromDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import { DEFAULT_ADJUST, suggestTargets, type Activity, type Goal, type ProteinRule, type Sex } from "@/lib/domain/targets";
 
@@ -13,7 +14,6 @@ const SEX = ["male", "female"];
 const ACTIVITY = ["sedentary", "light", "moderate", "very_active"];
 const GOAL = ["cut", "maintain", "bulk"];
 
-const n = (v: FormDataEntryValue | null) => (String(v ?? "").trim() === "" ? NaN : Number(v));
 
 export async function completeOnboarding(_: OnboardingState, form: FormData): Promise<OnboardingState> {
   const { supabase, profile } = await requireUser();
@@ -38,10 +38,10 @@ export async function completeOnboarding(_: OnboardingState, form: FormData): Pr
     if (age < 13 || age > 100) errors.birth_date = "Age must be 13–100.";
   }
 
-  const heightCm = heightUnit === "cm" ? n(form.get("height_cm")) : ftInToCm(n(form.get("height_ft")), n(form.get("height_in")) || 0);
+  const heightCm = heightUnit === "cm" ? number(form, "height_cm") : ftInToCm(number(form, "height_ft"), number(form, "height_in") || 0);
   if (!(heightCm >= 120 && heightCm <= 230)) errors.height = "Height looks off (120–230 cm / 3'11\"–7'6\").";
 
-  const weightKg = fromDisplayWeight(n(form.get("weight")), weightUnit);
+  const weightKg = fromDisplayWeight(number(form, "weight"), weightUnit);
   if (!(weightKg >= 30 && weightKg <= 230)) errors.weight = weightUnit === "lb" ? "Weight must be 66–507 lb." : "Weight must be 30–230 kg.";
 
   if (Object.keys(errors).length) return { errors };
@@ -57,8 +57,8 @@ export async function completeOnboarding(_: OnboardingState, form: FormData): Pr
     proteinRule: profile.protein_rule as ProteinRule,
     proteinValue: profile.protein_value,
   });
-  const kcal = Math.round(n(form.get("kcal_target")));
-  const protein = Math.round(n(form.get("protein_target")));
+  const kcal = Math.round(number(form, "kcal_target"));
+  const protein = Math.round(number(form, "protein_target"));
   const finalKcal = kcal >= 800 && kcal <= 8000 ? kcal : s.kcal;
   const finalProtein = protein >= 0 && protein <= 500 ? protein : s.proteinG;
   const source = finalKcal === s.kcal && finalProtein === s.proteinG ? "suggested" : "manual";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, ageOn, isIsoDate, logDateFor, mealFor, longDate, monthOf } from "./day";
+import { addDays, ageOn, isIsoDate, logDateFor, mealFor, longDate, monthOf, shortDate, weekday, WEEKDAYS } from "./day";
 
 const LA = "America/Los_Angeles";
 // 2026-11-12 01:30 PST = 09:30 UTC
@@ -77,4 +77,8 @@ describe("monthOf", () => {
     expect(monthOf("2028-02-10").last).toBe("2028-02-29");
     expect(monthOf("2027-02-28").last).toBe("2027-02-28");
   });
+});
+
+it("short dates and weekdays", () => {
+  expect([shortDate("2026-12-06"), shortDate("2026-09-30"), WEEKDAYS[weekday("2026-12-27")]]).toEqual(["Dec 6", "Sep 30", "Sunday"]);
 });

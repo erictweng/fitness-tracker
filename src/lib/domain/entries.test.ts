@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { macroText, parseEntry, totals } from "./entries";
+import { macroText, parseDayMeal, parseEntry, totals } from "./entries";
 
 const form = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 const req = { protein: true, fat: false, carbs: false };
@@ -67,4 +67,11 @@ describe("parseEntry", () => {
     expect(parseEntry(form({ name: "🍜 ramen", kcal: "500", protein_g: "20" }), req).ok).toBe(true);
     expect(parseEntry(form({ name: "x".repeat(81), kcal: "1", protein_g: "1" }), req).ok).toBe(false);
   });
+});
+
+it("the day and meal of a log", () => {
+  const at = (log_date: string, meal: string) => parseDayMeal({ get: (k) => ({ log_date, meal })[k] ?? null }, "2026-12-28").errors;
+  expect(at("2026-12-28", "lunch")).toEqual({});
+  expect(at("2026-12-29", "lunch")).toEqual({ log_date: "Can't log a future day." });
+  expect(at("soon", "brunch")).toEqual({ log_date: "Bad date.", meal: "Pick a meal." });
 });

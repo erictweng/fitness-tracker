@@ -49,7 +49,7 @@ export function buildServer(ctx: Ctx) {
     inputSchema: {
       name: z.string().max(80).describe("Short name, e.g. '2 eggs, scrambled'"),
       ...macros,
-      meal: z.enum(MEALS as [string, ...string[]]).optional().describe("Defaults to the meal for the current time."),
+      meal: z.enum(MEALS).optional().describe("Defaults to the meal for the current time."),
       date,
       notes: z.string().max(280).optional().describe("Optional: portion details, assumptions."),
       entry_id: id.describe("New random UUID per item; reuse only when retrying."),
@@ -68,7 +68,7 @@ export function buildServer(ctx: Ctx) {
       protein_g: z.number().optional(),
       fat_g: z.number().optional(),
       carbs_g: z.number().optional(),
-      meal: z.enum(MEALS as [string, ...string[]]).optional(),
+      meal: z.enum(MEALS).optional(),
       date,
       notes: z.string().max(280).optional(),
       confirm_large: z.boolean().optional(),

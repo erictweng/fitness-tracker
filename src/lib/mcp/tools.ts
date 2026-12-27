@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getProfile, targetFor, todayFor, type Profile } from "@/lib/profile";
+import { isUuid } from "@/lib/form";
+import { getProfile, requiredMacros, targetFor, todayFor, type Profile } from "@/lib/profile";
 import { isIsoDate, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { parseEntry, totals } from "@/lib/domain/entries";
 import { burned, parseWorkout } from "@/lib/domain/workouts";
@@ -12,8 +13,6 @@ import { loadPicker } from "@/lib/foods-data";
 export class ToolError extends Error {}
 
 export type Ctx = { supabase: SupabaseClient; userId: string };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function profileOf(ctx: Ctx): Promise<Profile> {
   const p = await getProfile(ctx.supabase, ctx.userId);
@@ -31,7 +30,7 @@ function pickDate(p: Profile, date: string | undefined): string {
 
 function pickId(id: string | undefined): string {
   if (id === undefined || id === "") return crypto.randomUUID();
-  if (!UUID.test(id)) throw new ToolError("The id must be a UUID (e.g. 3f2b…). Generate a new random one.");
+  if (!isUuid(id)) throw new ToolError("The id must be a UUID (e.g. 3f2b…). Generate a new random one.");
   return id.toLowerCase();
 }
 
@@ -77,7 +76,7 @@ export async function getDay(ctx: Ctx, args: { date?: string }) {
     workout_kcal_burned: burned(workouts).kcal,
     note: "Workout calories are context only; they never raise the calorie target.",
     latest_weight: weigh ? { date: weigh.log_date, value: toDisplayWeight(weigh.weight_kg, unit), unit } : null,
-    settings: { weight_unit: unit, required: { protein: p.require_protein, fat: p.require_fat, carbs: p.require_carbs } },
+    settings: { weight_unit: unit, required: requiredMacros(p) },
   };
 }
 
@@ -88,7 +87,7 @@ export type FoodArgs = {
 };
 
 function checkEntry(p: Profile, a: Partial<FoodArgs>) {
-  const parsed = parseEntry(formOf(a), { protein: p.require_protein, fat: p.require_fat, carbs: p.require_carbs });
+  const parsed = parseEntry(formOf(a), requiredMacros(p));
   if (!parsed.ok) throw new ToolError(Object.entries(parsed.errors).map(([k, v]) => `${k}: ${v}`).join(" "));
   if (parsed.needsConfirm && !a.confirm_large) {
     throw new ToolError("That's over 5,000 kcal in one entry. Check with the user, then call again with confirm_large: true.");
@@ -125,7 +124,7 @@ export async function logFood(ctx: Ctx, a: FoodArgs) {
 // ------------------------------------------------------------------ edit_entry
 export async function editEntry(ctx: Ctx, a: Partial<FoodArgs> & { entry_id: string }) {
   const p = await profileOf(ctx);
-  if (!UUID.test(a.entry_id ?? "")) throw new ToolError("entry_id must be the id from get_day.");
+  if (!isUuid(a.entry_id)) throw new ToolError("entry_id must be the id from get_day.");
   const { data: cur } = await ctx.supabase.from("entries").select(ENTRY_COLS).eq("id", a.entry_id).is("deleted_at", null).maybeSingle();
   if (!cur) throw new ToolError("No entry with that id (or it was deleted). Call get_day to find it.");
   const c = cur as EntryRowDb;

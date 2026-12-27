@@ -3,7 +3,8 @@
  * the next calendar day, in the user's timezone. 1:30 AM with a 3 AM day end
  * belongs to the previous date.
  */
-export type Meal = "breakfast" | "lunch" | "dinner" | "snack";
+export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
+export type Meal = (typeof MEALS)[number];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 type LocalParts = { y: number; m: number; d: number; h: number };
@@ -45,6 +46,19 @@ export function mealFor(at: Date, timeZone: string, dayEndHour: number): Meal {
 }
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekday(isoDate: string): number {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** "Dec" */
+export const shortMonth = (isoDate: string) => MONTH_NAMES[Number(isoDate.slice(5, 7)) - 1].slice(0, 3);
+
+/** "Dec 26" */
+export const shortDate = (isoDate: string) => `${shortMonth(isoDate)} ${Number(isoDate.slice(8))}`;
 
 /** First and last day of the month that `isoDate` is in. */
 export function monthOf(isoDate: string): { first: string; last: string; name: string } {
@@ -70,5 +84,3 @@ export function ageOn(birthDate: string, onDate: string): number {
   const [y, m, d] = onDate.split("-").map(Number);
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
-
-export const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];

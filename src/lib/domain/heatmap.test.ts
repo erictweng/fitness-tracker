@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { heatLevel, heatmapDays, heatmapStart, heatText, weekday, type HeatDay } from "./heatmap";
+import { heatLevel, heatmapDays, heatmapStart, heatText, type HeatDay } from "./heatmap";
+import { weekday } from "./day";
 
 const day = (o: Partial<HeatDay>): HeatDay => ({
   date: "2026-11-10", kcal: null, protein: null, proteinUnknown: 0, targetKcal: 2000, targetProtein: 160, workouts: 0, minutes: 0, ...o,

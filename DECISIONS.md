@@ -2,6 +2,10 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-27 — #14 first, then Derek's desktop work on top (Eric, "Let's do A"):** joined on `desktop-combined`; Derek's branch is untouched.
+  Phone screens are the same as #14, pixel for pixel. Where the two disagreed: the phone keeps one line for workouts and the desktop
+  gets Derek's list; the reading floats over the month on both; a new suggested target is one line on both.
+
 - **2026-12-27 — UX/motion audit picks (Eric):** build 1-9, 11 and 12; not 10 (day numbers in the squares). Mockup first, build only on his go.
   Approved as mocked ("go A, I love the after") and built on `calendar-fit`:
   - Saving food closes the sheet at once and shows the new number. If the server refuses, the number goes back and the sheet
@@ -20,6 +24,9 @@ Newest first. Earlier decisions are in SPEC.md.
   - "Day / 7-day avg / 30-day avg" keeps your choice across days and tabs until the app is reopened. Tapping a heat map day no
     longer jumps back to "Day" (this replaces the earlier choice). The day reading floats over the grid; it used to replace the switch.
 
+- **2026-12-27 — Desktop layout (Derek):** the app was drawn for a phone only, so from 1024px wide it uses the space: a menu on the
+  left, two columns, settings beside their list. Same screens, same features, same look; below 1024px nothing changes.
+  The layout is described in `DESIGN.md`.
 - **2026-12-27 — Speed audit, fix items 1-9, then 11 and 13 (Eric):**
   - Server stays in Virginia: the hosted database is there too (us-east-1, checked by its address). SETUP.md wrongly said West US.
   - Sign-in is checked from the token's signature (`getClaims`), not a call to Supabase Auth per page. Admin still asks Auth.

@@ -4,6 +4,11 @@ export const EASE_IN_OUT = "cubic-bezier(0.65, 0, 0.35, 1)";
 
 export const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+let swiped = -Infinity;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { swiped = performance.now(); });
+/** iOS animates its own swipe back, so a second animation on top would play the change twice. */
+export const justWentBack = () => performance.now() - swiped < 500;
+
 /** A lifeless copy of what is on screen, to fade out while its replacement comes in. */
 export function ghostOf(el: HTMLElement): HTMLElement {
   const g = el.cloneNode(true) as HTMLElement;

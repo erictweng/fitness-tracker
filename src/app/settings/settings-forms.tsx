@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { attemptForm } from "@/app/attempt";
+import { keepFields } from "@/app/keep-fields";
 import { NavigationLink } from "@/app/navigation-link";
 import { saveGoal, saveLogging, saveTargets, type SettingsState } from "./actions";
 import type { Suggestion } from "@/lib/domain/targets";
@@ -14,8 +16,12 @@ type ProfileView = {
   activity_level: string | null; sex: string | null; birth_date: string | null; height_cm: number | null;
 };
 
+function Outcome({ state }: { state: SettingsState }) {
+  return state?.message ? <p role="status" className={`text-sm ${state.ok ? "text-accent" : "text-warn"}`}>{state.message}</p> : null;
+}
+
 export function TargetsForm({ current, suggestion }: { current: { kcal: number; protein_g: number } | null; suggestion: Suggestion | null }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveTargets, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveTargets), null);
   const [kcal, setKcal] = useState(String(current?.kcal ?? suggestion?.kcal ?? ""));
   const [protein, setProtein] = useState(String(current?.protein_g ?? suggestion?.proteinG ?? ""));
   return (
@@ -43,14 +49,14 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
           {state?.errors?.protein_g && <span className="text-warn">{state.errors.protein_g}</span>}
         </label>
       </div>
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       <button className="btn" type="submit" disabled={pending}>Save targets <Arrow /></button>
     </form>
   );
 }
 
 export function GoalForm({ profile }: { profile: ProfileView }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveGoal, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveGoal), null);
   const [goal, setGoal] = useState(profile.goal);
   const [heightUnit, setHeightUnit] = useState(profile.height_unit);
   const [rule, setRule] = useState(profile.protein_rule);
@@ -59,7 +65,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
   const err = (k: string) => e[k] && <span className="text-sm text-warn">{e[k]}</span>;
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <label className="flex flex-col text-sm text-muted">Goal
         <select name="goal" className="input" value={goal} onChange={(ev) => setGoal(ev.target.value)}>
           <option value="cut">Cut</option><option value="maintain">Maintain</option><option value="bulk">Bulk</option>
@@ -83,7 +89,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
           </select>
         </label>
         <label className="flex flex-col text-sm text-muted">{rule === "fixed" ? "Grams / day" : "Amount"}
-          <input name="protein_value" className="input" inputMode="decimal" defaultValue={profile.protein_value} key={rule} />
+          <input name="protein_value" className="input" inputMode="decimal" defaultValue={rule === profile.protein_rule ? profile.protein_value : ""} key={rule} />
           {err("protein_value")}
         </label>
       </div>
@@ -122,7 +128,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
         </div>
         {err("height")}
       </div>
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       {state?.ok && <NavigationLink className="text-btn -ml-3 self-start text-accent" href="/settings/targets">Check daily targets <Arrow /></NavigationLink>}
       <button className="btn" type="submit" disabled={pending}>Save goal <Arrow /></button>
     </form>
@@ -130,9 +136,9 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
 }
 
 export function LoggingForm({ profile }: { profile: ProfileView }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveLogging, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveLogging), null);
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-x-8 gap-y-2">
         <label className="flex flex-col text-sm text-muted">Weight unit
           <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>
@@ -152,7 +158,7 @@ export function LoggingForm({ profile }: { profile: ProfileView }) {
         <label className="check text-base"><input type="checkbox" name="require_carbs" defaultChecked={profile.require_carbs} /> Carbs</label>
       </fieldset>
       {state?.errors && <p role="alert" className="text-sm text-warn">{Object.values(state.errors)[0]}</p>}
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       <button className="btn" type="submit" disabled={pending}>Save logging <Arrow /></button>
     </form>
   );

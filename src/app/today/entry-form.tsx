@@ -2,10 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { Field, MacroFields, MealSelect, TextField } from "@/app/field";
 import type { Failed, Save } from "@/app/saves";
-import { MEAL_LABEL, MEALS, type Meal } from "@/lib/domain/day";
-import { NOTES_MAX, parseEntry, type Required } from "@/lib/domain/entries";
-import type { EntryRow } from "./day-log";
+import type { Meal } from "@/lib/domain/day";
+import { NOTES_MAX, parseEntry, type EntryRow, type Required } from "@/lib/domain/entries";
 
 type Props = {
   required: Required;
@@ -20,6 +20,7 @@ type Props = {
   allowSaveAsFood?: boolean;
 };
 
+/** The numbers for one food: a quick add when `initial` is null, otherwise an edit. */
 export function EntryForm({ required, initial, draft, defaultMeal, logDate, onSave, onDelete, allowSaveAsFood }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>(draft?.errors ?? {});
   const [warning, setWarning] = useState<string | null>(null);
@@ -58,7 +59,6 @@ export function EntryForm({ required, initial, draft, defaultMeal, logDate, onSa
 
   /** What a field starts with: what was typed before a failed save, or the entry being edited. */
   const start = (k: "name" | "kcal" | "protein_g" | "fat_g" | "carbs_g" | "notes" | "meal") => String((draft ? draft.fd.get(k) : initial?.[k]) ?? "");
-  const label = (k: "protein" | "fat" | "carbs", text: string) => `${text}${required[k] ? "" : " (optional)"}`;
 
   return (
       <form
@@ -66,15 +66,11 @@ export function EntryForm({ required, initial, draft, defaultMeal, logDate, onSa
         onSubmit={onSubmit}
         onChange={() => { ackWarning.current = false; setWarning(null); setConfirmBig(false); }}
       >
-        <Input name="name" label="Name (optional)" defaultValue={start("name")} error={errors.name} inputMode="text" />
+        <TextField name="name" label="Name (optional)" defaultValue={start("name")} error={errors.name} inputMode="text" />
         <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-          <Input name="kcal" label="Calories" defaultValue={start("kcal")} error={errors.kcal} data-autofocus={initial || draft ? undefined : ""} />
-          <Input name="protein_g" label={label("protein", "Protein g")} defaultValue={start("protein_g")} error={errors.protein_g} />
-          <Input name="fat_g" label={label("fat", "Fat g")} defaultValue={start("fat_g")} error={errors.fat_g} />
-          <Input name="carbs_g" label={label("carbs", "Carbs g")} defaultValue={start("carbs_g")} error={errors.carbs_g} />
+          <MacroFields values={{ kcal: start("kcal"), protein_g: start("protein_g"), fat_g: start("fat_g"), carbs_g: start("carbs_g") }} required={required} errors={errors} focus={!initial && !draft} />
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Notes (optional)</span>
+        <Field label="Notes (optional)" error={errors.notes}>
           <textarea
             name="notes"
             className="input min-h-16"
@@ -83,14 +79,8 @@ export function EntryForm({ required, initial, draft, defaultMeal, logDate, onSa
             placeholder="Portion, guesses, source link…"
             aria-invalid={!!errors.notes}
           />
-          {errors.notes && <span className="text-sm text-warn">{errors.notes}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Meal</span>
-          <select name="meal" className="input" defaultValue={start("meal") || defaultMeal}>
-            {MEALS.map((m) => <option key={m} value={m}>{MEAL_LABEL[m]}</option>)}
-          </select>
-        </label>
+        </Field>
+        <MealSelect name="meal" defaultValue={start("meal") || defaultMeal} />
         {allowSaveAsFood && (
           <label className="check text-sm">
             <input type="checkbox" name="save_food" defaultChecked={draft?.fd.get("save_food") === "on"} /> Save as food (needs a name) for 2-tap re-logging
@@ -105,15 +95,5 @@ export function EntryForm({ required, initial, draft, defaultMeal, logDate, onSa
           <button className="btn flex-1" type="submit">Save <Arrow /></button>
         </div>
       </form>
-  );
-}
-
-function Input({ name, label, error, ...rest }: { name: string; label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">{label}</span>
-      <input name={name} className="input" inputMode="decimal" autoComplete="off" aria-invalid={!!error} {...rest} />
-      {error && <span className="text-sm text-warn">{error}</span>}
-    </label>
   );
 }

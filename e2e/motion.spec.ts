@@ -298,3 +298,71 @@ test("settings pages are loaded ahead; Archive is inside the food, with Undo; re
   expect(await page.evaluate(() => (window as unknown as { ghosts: number }).ghosts)).toBe(0);
   await page.context().close();
 });
+
+test("desktop: workouts are a list, the outline fits its square, saving is instant, and the menu never moves", async ({ browser }) => {
+  const uid = await userId(V);
+  await admin.from("workouts").delete().eq("user_id", uid);
+  await admin.from("workouts").insert({ id: crypto.randomUUID(), user_id: uid, log_date: today(), type: "Row", minutes: 20, source: "app" });
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 1440, height: 800 } });
+  const page = await ctx.newPage();
+  await signIn(page, V);
+
+  // The list is on the page, under the month. Editing opens straight away, with no list to go back to.
+  const wide = page.getByTestId("workouts-wide");
+  await expect(wide).toBeVisible();
+  await expect(page.getByTestId("month-heatmap")).toBeVisible();
+  await expect(page.getByTestId("workouts-line")).toBeHidden();
+  const month = (await page.getByTestId("month-heatmap").boundingBox())!, list = (await wide.boundingBox())!;
+  expect(list.y).toBeGreaterThan(month.y + month.height);
+  expect(Math.abs(list.x - month.x)).toBeLessThan(2);
+  await wide.getByRole("button", { name: /^Row/ }).click();
+  const edit = page.getByRole("dialog", { name: "Edit workout" });
+  await expect(edit.getByRole("button", { name: "Back" })).toHaveCount(0);
+  await edit.getByRole("button", { name: "Delete" }).click();
+  await expect(wide.getByText("None logged.")).toBeVisible();
+  await page.getByTestId("workout-undo").getByRole("button", { name: "Undo" }).click();
+  await expect(wide.getByRole("button", { name: /^Row/ })).toBeVisible();
+
+  for (const day of [today(), back(1)]) {
+    const cell = page.locator(`[data-testid=month-heatmap] button[data-date="${day}"]`);
+    if (!(await cell.count())) continue; // the 1st: yesterday is on another page
+    await cell.click();
+    await expect(page.getByTestId("day-ring")).toHaveAttribute("data-day", day);
+    await page.waitForTimeout(400);
+    const [ring, square] = [(await page.getByTestId("day-ring").boundingBox())!, (await cell.boundingBox())!];
+    for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(ring[k] - square[k]), `${day} ${k}`).toBeLessThan(1);
+  }
+
+  await page.goto("/");
+  const before = Number((await eaten(page).innerText()).split(" ")[0].replace(",", ""));
+  await slowSaves(page, 1200);
+  const sheet = await quickAdd(page, { name: "Desk snack", kcal: "120" });
+  await expect(eaten(page)).toContainText(`${(before + 120).toLocaleString("en-US")} eaten`, { timeout: 700 });
+  await expect(sheet).toHaveCount(0, { timeout: 700 });
+
+  // Watch the menu on every frame while going everywhere.
+  await page.evaluate(() => {
+    const w = window as unknown as { spots: Set<string> };
+    w.spots = new Set();
+    const f = () => {
+      const nav = document.querySelector("[data-testid=tab-bar]");
+      if (nav) {
+        const r = nav.getBoundingClientRect();
+        let o = 1;
+        for (let e: Element | null = nav; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+        w.spots.add(`${Math.round(r.x)},${Math.round(r.y)},${o}`);
+      }
+      requestAnimationFrame(f);
+    };
+    f();
+  });
+  for (const name of ["Food", "History", "Settings"]) { await tab(page, name); await page.waitForTimeout(500); }
+  await expect(page).toHaveURL(/\/settings\/targets$/);
+  await page.getByRole("link", { name: /^Logging/ }).click();
+  await expect(page.getByRole("heading", { name: "Logging" })).toBeVisible();
+  await tab(page, "Calendar");
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { spots: Set<string> }).spots.size)).toBe(1);
+  await expect(page.locator("[data-ghost]")).toHaveCount(0);
+  await ctx.close();
+});
