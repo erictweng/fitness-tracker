@@ -83,10 +83,11 @@ test("lb user: weigh-ins, 7-day average, replace + undo, weekly suggestion accep
   expect(expected.proteinG).toBe(182);
   await page.goto("/");
   const card = page.getByTestId("suggestion");
-  await expect(card).toContainText(`${expected.kcal} kcal · 182 g protein`);
-  await card.getByRole("button", { name: "Accept" }).click();
+  await expect(card).toContainText(`${expected.kcal} kcal · 182 g`);
+  await card.click();
+  await page.getByRole("dialog", { name: "New suggested targets" }).getByRole("button", { name: "Accept" }).click();
   await expect(card).toHaveCount(0);
-  await expect(page.getByTestId("kcal-left")).toHaveText(String(expected.kcal));
+  await expect(page.getByTestId("kcal-left")).toHaveText(expected.kcal.toLocaleString("en-US"));
   await expect(page.getByTestId("protein-left")).toHaveText("182g");
   // Yesterday keeps the old target.
   await page.goto(`/?date=${addDays(today, -1)}`);
@@ -124,7 +125,8 @@ test("kg user: averages in kg, g/kg protein, dismiss lasts the week, BMR floor",
   await backdateTargets(G, 10, today);
   await page.goto("/");
   await expect(page.getByTestId("weight-line")).toHaveText("Weight78.0 kg");
-  await page.getByTestId("suggestion").getByRole("button", { name: "Dismiss" }).click();
+  await page.getByTestId("suggestion").click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByTestId("suggestion")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("suggestion")).toHaveCount(0);

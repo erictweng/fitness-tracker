@@ -94,4 +94,14 @@
 ## Speed (2026-12-27, branch `speed`)
 - [x] agent — Audit items 1-9: preloading, instant date and ring, fewer database calls, honest load errors
 - [x] agent — 11 (no signal: wait, then open) and 13 (N/A for fat and carbs on unlogged days)
-- [ ] Eric — review and merge the speed PR, then try it on a real iPhone
+- [x] agent — merged PR #12, skipping the review rule with Eric's OK
+- [ ] Eric — try the speed changes on a real iPhone
+
+## Calendar fit (2026-12-27, branch `calendar-fit`)
+- [x] agent — Calendar fits one screen; Day/7/30 choice stays across days and tabs
+- [x] Eric — picked 1-9, 11, 12 from the UX/motion audit
+- [x] agent — clickable motion mockup and before/after video
+- [x] Eric — approved the mockup (go A)
+- [x] agent — built 1-9, 11, 12 with tests
+- [x] Eric — said ship; agent opened the PR from `calendar-fit`
+- [ ] Eric — say merge; try it on a real iPhone

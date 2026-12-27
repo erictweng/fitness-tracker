@@ -2,6 +2,24 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-27 — UX/motion audit picks (Eric):** build 1-9, 11 and 12; not 10 (day numbers in the squares). Mockup first, build only on his go.
+  Approved as mocked ("go A, I love the after") and built on `calendar-fit`:
+  - Saving food closes the sheet at once and shows the new number. If the server refuses, the number goes back and the sheet
+    reopens with what was typed and the reason (option A); from another tab, a "Couldn't save … Fix" notice does it.
+    Covers quick add, saved foods, meals and editing an entry. Workouts, weight and saved-food edits still wait for the server.
+  - A new log is written on the phone before it is sent, so closing the app right after Save doesn't lose it; it goes out on the
+    next open, stored once. A page that loaded while a save was landing refreshes itself once, so the food isn't missing.
+  - Motion is our own small code (`motion.ts`), not the browser's view transitions, which ignore taps while they run.
+  - Over target reads "Calories over 280" / "Protein over 26g" instead of a minus sign. Calories have thousands commas.
+  Mockup: `.hsub/mockups/motion/index.html` (not in git), served on the tailnet at port 4710.
+
+- **2026-12-27 — Calendar on one screen, steady switch (Eric):**
+  - Everything on Calendar fits without scrolling at iPhone Safari size (390×664) and up. The heat map takes the spare height.
+    Very short phones (iPhone SE in Safari) can still scroll a little on a busy day.
+  - Agent's choices: workouts and suggested targets are one line each and open a sheet; WHOOP is one line ("net" = eaten − burned).
+  - "Day / 7-day avg / 30-day avg" keeps your choice across days and tabs until the app is reopened. Tapping a heat map day no
+    longer jumps back to "Day" (this replaces the earlier choice). The day reading floats over the grid; it used to replace the switch.
+
 - **2026-12-27 — Speed audit, fix items 1-9, then 11 and 13 (Eric):**
   - Server stays in Virginia: the hosted database is there too (us-east-1, checked by its address). SETUP.md wrongly said West US.
   - Sign-in is checked from the token's signature (`getClaims`), not a call to Supabase Auth per page. Admin still asks Auth.

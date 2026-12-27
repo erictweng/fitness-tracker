@@ -19,6 +19,7 @@
   --thread: rgb(255 255 255 / 0.34);
   --radius: 12px;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: ui-serif, var(--font-serif-fallback), Georgia, serif;
@@ -93,6 +94,55 @@ h2 {
   padding: 1.25rem 1.5rem calc(6rem + env(safe-area-inset-bottom));
 }
 
+/* Calendar and Food: the date sits at the same height on both. */
+.page-day {
+  padding-top: 0.5rem;
+}
+
+/* Calendar: everything on one screen. The heat map takes the height that's left; on very short phones the page scrolls. */
+.page-fit {
+  justify-content: space-between;
+  gap: 0;
+  min-height: 100dvh;
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
+
+.page-fit .row {
+  min-height: 44px;
+  padding-block: 0.25rem;
+}
+
+.month {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-height: calc(var(--weeks) * 3.25rem + 2.75rem);
+  padding-top: 0.25rem;
+}
+
+.month-grid {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(1rem, 1fr);
+  gap: 4px;
+}
+
+.reading {
+  position: absolute;
+  z-index: 10;
+  margin-bottom: 10px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
 /* One line of a list: text, then a value or an arrow. */
 .row {
   display: flex;
@@ -142,12 +192,12 @@ h2 {
   opacity: 0.5;
 }
 
-.press {
+:is(a, button):is(.press, .row, .choice, .icon-btn, .text-btn) {
   transition: transform 120ms var(--ease-out);
 }
 
 .btn:not(:disabled):active,
-.press:active {
+:is(a, button):is(.press, .row, .choice, .icon-btn, .text-btn):not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -211,6 +261,73 @@ select.input {
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 6px;
+}
+
+/* With <Choices>, one line slides between the options instead. */
+[data-line] .choice:is([aria-pressed="true"], [aria-current]) {
+  text-decoration: none;
+}
+
+.choice-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 1.5px;
+  background: var(--text);
+  opacity: 0;
+  transform-origin: left;
+  pointer-events: none;
+}
+
+[data-line] .choice-line {
+  opacity: 1;
+  transition: transform 200ms var(--ease-in-out);
+}
+
+/* The outline on the open day: exactly one square, moved by whole squares. */
+.day-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - 24px) / 7);
+  height: calc((100% - (var(--weeks) - 1) * 4px) / var(--weeks));
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--text);
+  transition: transform 220ms var(--ease-in-out);
+  pointer-events: none;
+}
+
+.stat-bar {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 360ms var(--ease-out);
+}
+
+/* Rolling digits sit exactly over the real text, which is hidden until they land. */
+.roll {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.roll > span {
+  display: inline-block;
+}
+
+.roll-cell {
+  position: relative;
+  clip-path: inset(0 -2px);
+}
+
+.roll-cell > span {
+  display: inline-block;
+}
+
+.roll-cell > span + span {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 /* A day in the heat map: a small stitched square. */

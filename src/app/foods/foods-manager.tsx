@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
 import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
@@ -15,7 +15,19 @@ export function FoodsManager({ required }: { required: Required }) {
   const [editingFood, setEditingFood] = useState<Food | "new" | null>(null);
   const [editingMeal, setEditingMeal] = useState<Meal | "new" | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [toast, setToast] = useState<{ text: string; undo?: string } | null>(null);
   const [, start] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  function archive(f: Food, on: boolean) {
+    start(async () => {
+      const ok = await setFoodArchived(f.id, on).then((r) => r.ok, () => false);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setToast(null), 5000);
+      setToast(!ok ? { text: `Couldn't ${on ? "archive" : "restore"} ${f.name}. Try again.` } : on ? { text: `Archived ${f.name}`, undo: f.id } : null);
+    });
+  }
   const active = foods.filter((f) => !f.archived_at);
   const archived = foods.filter((f) => f.archived_at);
 
@@ -29,13 +41,13 @@ export function FoodsManager({ required }: { required: Required }) {
         {active.length === 0 && <p className="text-sm text-muted">None yet.</p>}
         <ul className="rows" data-testid="manage-foods">
           {active.map((f) => (
-            <li key={f.id} className="flex items-center justify-between gap-2">
-              <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left" onClick={() => setEditingFood(f)}>
-                <span>{f.name}</span>
-                <span className="text-xs text-muted">{foodSummary(f)}</span>
-              </button>
-              <button type="button" className="text-btn -mr-3 text-sm text-muted" onClick={() => start(async () => { await setFoodArchived(f.id, true); })}>
-                Archive
+            <li key={f.id}>
+              <button type="button" className="row" onClick={() => setEditingFood(f)}>
+                <span className="flex min-w-0 flex-col">
+                  <span>{f.name}</span>
+                  <span className="text-xs text-muted">{foodSummary(f)}</span>
+                </span>
+                <Arrow className="text-muted" />
               </button>
             </li>
           ))}
@@ -50,7 +62,7 @@ export function FoodsManager({ required }: { required: Required }) {
             {archived.map((f) => (
               <li key={f.id} className="flex items-center justify-between text-muted">
                 <span>{f.name}</span>
-                <button type="button" className="text-btn -mr-3 text-sm text-accent" onClick={() => start(async () => { await setFoodArchived(f.id, false); })}>
+                <button type="button" className="text-btn -mr-3 text-sm text-accent" onClick={() => archive(f, false)}>
                   Restore
                 </button>
               </li>
@@ -68,7 +80,7 @@ export function FoodsManager({ required }: { required: Required }) {
         <ul className="rows" data-testid="manage-meals">
           {meals.map((m) => (
             <li key={m.id}>
-              <button type="button" className="flex min-h-14 w-full flex-col justify-center text-left" onClick={() => setEditingMeal(m)}>
+              <button type="button" className="press flex min-h-14 w-full flex-col justify-center text-left" onClick={() => setEditingMeal(m)}>
                 <span>{m.name}</span>
                 <span className="text-xs text-muted">{m.items.map((i) => `${i.food.name} × ${i.servings}`).join(", ")}</span>
               </button>
@@ -77,13 +89,19 @@ export function FoodsManager({ required }: { required: Required }) {
         </ul>
       </section>
 
-      {editingFood && <FoodForm food={editingFood === "new" ? null : editingFood} required={required} onClose={() => setEditingFood(null)} />}
+      {editingFood && <FoodForm food={editingFood === "new" ? null : editingFood} required={required} onClose={() => setEditingFood(null)} onArchive={archive} />}
+      {toast && (
+        <div role="status" className="toast" data-testid="archive-toast">
+          <span className="truncate">{toast.text}</span>
+          {toast.undo && <button type="button" className="text-btn -mr-3 text-accent" onClick={() => archive(foods.find((f) => f.id === toast.undo)!, false)}>Undo</button>}
+        </div>
+      )}
       {editingMeal && <MealForm meal={editingMeal === "new" ? null : editingMeal} foods={active} onClose={() => setEditingMeal(null)} />}
     </>
   );
 }
 
-function FoodForm({ food, required, onClose }: { food: Food | null; required: Required; onClose: () => void }) {
+function FoodForm({ food, required, onClose, onArchive }: { food: Food | null; required: Required; onClose: () => void; onArchive: (f: Food, on: boolean) => void }) {
   const sheet = useRef<SheetHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -120,7 +138,10 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
         </div>
         {food && <p className="text-xs text-muted">Changes apply to future logs only. Past entries keep their numbers.</p>}
         {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
-        <button className="btn" type="submit" disabled={pending}>Save food <Arrow /></button>
+        <div className="flex gap-2">
+          {food && !food.archived_at && <button type="button" className="btn btn-ghost text-muted" onClick={() => { sheet.current?.close(); onArchive(food, true); }}>Archive</button>}
+          <button className="btn flex-1" type="submit" disabled={pending}>Save food <Arrow /></button>
+        </div>
       </form>
     </Sheet>
   );

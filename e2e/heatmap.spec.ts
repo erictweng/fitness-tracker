@@ -82,7 +82,7 @@ test("heat map: levels, gaps, metrics, day details, more than 1,000 entries, onl
   await cell(2).click();
   await map.getByRole("link", { name: "Open day" }).click();
   await expect(page).toHaveURL(new RegExp(`date=${ago(2)}`));
-  await expect(page.getByTestId("kcal-eaten")).toContainText("2300 eaten");
+  await expect(page.getByTestId("kcal-eaten")).toContainText("2,300 eaten");
   expect(errors).toEqual([]);
   await ctx.close();
 });

@@ -1,0 +1,39 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+import { crossFade, ghostOf, reduced } from "./motion";
+
+const TABS = ["/", "/foods", "/history", "/settings"];
+type Left = { ghost: HTMLElement; path: string; day: boolean; at: number };
+let left: Left | null = null;
+let swiped = 0;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { swiped = performance.now(); });
+
+/**
+ * Cross-fades from one screen to the next; the bottom bar stays put. Going into a sub-page moves it in
+ * from the right, back out from the left. Not the browser's view transitions: those ignore taps while they run.
+ */
+export function PageFade() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const main = mark.current?.closest("main");
+    if (!main) return;
+    const path = location.pathname, day = main.classList.contains("page-day");
+    const from = left;
+    left = null;
+    // iOS animates its own swipe back, so a second animation would play the page twice.
+    if (from && from.path !== path && performance.now() - from.at < 1000 && performance.now() - swiped > 500 && !reduced()) {
+      const depth = (p: string) => (TABS.includes(p) ? 0 : 1);
+      const steady = from.day && day; // Calendar and Food share the date row
+      if (steady) from.ghost.querySelector("header")!.style.visibility = "hidden";
+      document.body.append(from.ghost);
+      crossFade(from.ghost, [...main.children].filter((c) => !c.matches(`nav, dialog, .toast, .loading-pill${steady ? ", header" : ""}`)), depth(path) - depth(from.path));
+    }
+    return () => {
+      const r = main.getBoundingClientRect(), ghost = ghostOf(main);
+      Object.assign(ghost.style, { position: "fixed", top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px`, minHeight: "0", zIndex: "1", opacity: "1" });
+      left = { ghost, path, day, at: performance.now() };
+    };
+  }, []);
+  return <span ref={mark} hidden />;
+}

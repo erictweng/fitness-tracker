@@ -61,6 +61,9 @@ export async function onboard(page: Page, o: { goal?: "cut" | "maintain" | "bulk
   await page.waitForURL((u) => u.pathname === "/");
 }
 
+/** The Calendar shows workouts as one line; the list is in a sheet. */
+export const openWorkouts = (page: Page) => page.getByTestId("workouts-line").click();
+
 export async function userId(email: string): Promise<string> {
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
   const u = data.users.find((x) => x.email === email);

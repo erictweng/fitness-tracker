@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { unzipSync, strFromU8 } from "fflate";
 import { readFile } from "node:fs/promises";
 import { addDays } from "../src/lib/domain/day";
-import { admin, instantAt, localDate, onboard, resetUser, signIn, userId } from "./helpers";
+import { admin, instantAt, localDate, onboard, resetUser, signIn, userId, openWorkouts } from "./helpers";
 
 // M5: WHOOP, against the fake WHOOP in e2e/fake-whoop.mjs (started by playwright.config.ts).
 const W = "wanda@e2e.test";
@@ -70,6 +70,7 @@ test("connect WHOOP: tokens stored encrypted, last days imported, Today shows bu
   await page.goto("/");
   await expect(page.getByTestId("whoop-burned")).toHaveText("Burned 1,000 kcal so far");
   await expect(page.getByTestId("net-kcal")).toHaveText("-1000");
+  await openWorkouts(page);
   await expect(page.getByTestId("workout")).toHaveCount(2);
   await expect(page.getByTestId("workout").filter({ hasText: "Running" })).toContainText("30 min · via WHOOP · Strain 8.0");
   await expect(page.getByTestId("workout").filter({ hasText: "Running" })).toContainText("300 kcal");
@@ -93,19 +94,20 @@ test("re-sync fills in newly scored numbers without duplicating; deleted WHOOP w
   await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
   await page.goto("/");
   await expect(page.getByTestId("whoop-burned")).toHaveText("Burned 1,500 kcal so far");
+  await openWorkouts(page);
   await expect(page.getByTestId("workout")).toHaveCount(2);
   await expect(page.getByTestId("workout").filter({ hasText: "Weightlifting" })).toContainText("500 kcal");
 
   // Delete the run, sync again: it doesn't come back.
   await page.getByTestId("workout").filter({ hasText: "Running" }).click();
   await page.getByRole("dialog", { name: "Edit workout" }).getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByTestId("workout")).toHaveCount(1);
+  await expect(page.getByTestId("workouts-line")).toContainText("Weightlifting ·");
   await page.waitForTimeout(500);
   await page.goto("/settings/whoop");
   await page.getByTestId("whoop-sync").click();
   await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
   await page.goto("/");
-  await expect(page.getByTestId("workout")).toHaveCount(1);
+  await expect(page.getByTestId("workouts-line")).toContainText("Weightlifting ·");
   const { count } = await admin.from("workouts").select("*", { count: "exact", head: true }).eq("user_id", await userId(W)).eq("source", "whoop");
   expect(count).toBe(2);
 });

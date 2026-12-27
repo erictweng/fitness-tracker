@@ -4,6 +4,7 @@
  * belongs to the previous date.
  */
 export type Meal = "breakfast" | "lunch" | "dinner" | "snack";
+export const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 type LocalParts = { y: number; m: number; d: number; h: number };
 

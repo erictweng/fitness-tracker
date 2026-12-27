@@ -107,14 +107,14 @@ test("history: 7/30-day averages skip missed days and today; bars and target lin
   await signIn(page, H);
   // 7 days: logged past days = -1 (1800/150) and -3 (2400/170) → avg 2100 kcal, 160 g; vs target 2000 → 100 over
   await page.getByRole("button", { name: "7-day avg" }).click();
-  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2100");
+  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2,100");
   await expect(page.getByTestId("avg-kcal-eaten")).toHaveText("100 over target");
   await expect(page.getByTestId("avg-protein-left")).toHaveText("160g");
   await expect(page.getByTestId("avg-fat-left")).toHaveText("N/A");
   await expect(page.getByTestId("days-logged")).toHaveText("2 of 7 days logged");
   // 30 days adds day -10 (2000/100): avg (1800+2400+2000)/3 = 2066.67 → 2067; protein (150+170+100)/3 = 140
   await page.getByRole("button", { name: "30-day avg" }).click();
-  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2067");
+  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2,067");
   await expect(page.getByTestId("avg-protein-left")).toHaveText("140g");
 
   await page.getByRole("link", { name: "History", exact: true }).click();

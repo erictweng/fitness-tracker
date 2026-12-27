@@ -9,9 +9,10 @@ import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions"
 
 export type WorkoutRow = { id: string; type: string; minutes: number; kcal: number | null; notes: string | null; source: string };
 
-/** Workouts for the day. Burned calories are context only: the calorie target never changes. */
+/** One line on the Calendar; the list is in a sheet. Burned calories are context only: the calorie target never changes. */
 export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: WorkoutRow[]; date: string; whoopBurn?: number | null }) {
-  const [sheet, setSheet] = useState<WorkoutRow | "new" | null>(null);
+  const [sheet, setSheet] = useState<WorkoutRow | "new" | "list" | null>(null);
+  const handle = useRef<SheetHandle>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<WorkoutRow | null>(null);
   const [, start] = useTransition();
@@ -38,15 +39,26 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   }
 
   return (
-    <section className="day-data flex flex-col" data-testid="workouts">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl">Workouts</h2>
-        <button type="button" className="text-btn -my-3 -mr-3 text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
-      </div>
-      {visible.length === 0 ? (
-        <p className="pt-1 text-sm text-muted">None logged.</p>
-      ) : (
-        <>
+    <section data-testid="workouts">
+      <button type="button" className="row" onClick={() => setSheet(visible.length ? "list" : "new")} data-testid="workouts-line">
+        <span>Workouts</span>
+        <span className="flex min-w-0 items-center gap-2 text-sm tabular-nums">
+          <span className="truncate">{visible.length === 0 ? "Add one" : `${visible.length === 1 ? visible[0].type : visible.length} · ${visible.reduce((n, w) => n + w.minutes, 0)} min`}</span>
+          <Arrow />
+        </span>
+      </button>
+      {sheet && (
+        <Sheet
+          ref={handle}
+          view={sheet === "list" ? "list" : "form"}
+          title={sheet === "list" ? "Workouts" : sheet === "new" ? "Add workout" : "Edit workout"}
+          onClose={() => setSheet(null)}
+          onBack={sheet !== "list" && visible.length > 0 ? () => setSheet("list") : undefined}
+        >
+          {sheet !== "list" ? (
+            <WorkoutForm initial={sheet === "new" ? null : sheet} date={date} onSaved={() => handle.current?.close()} onDelete={sheet === "new" ? undefined : () => remove(sheet)} />
+          ) : (
+          <>
           <ul className="rows">
             {visible.map((w) => (
               <li key={w.id}>
@@ -67,15 +79,10 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
               ? "Burn comes from WHOOP’s day total, which already includes these · not added to your calorie target"
               : <>Burned {b.kcal} kcal{b.unknown > 0 && ` + ${b.unknown} unknown`} · not added to your calorie target</>}
           </p>
-        </>
-      )}
-      {sheet && (
-        <WorkoutSheet
-          initial={sheet === "new" ? null : sheet}
-          date={date}
-          onClose={() => setSheet(null)}
-          onDelete={sheet === "new" ? undefined : () => remove(sheet)}
-        />
+          <button type="button" className="btn self-end" onClick={() => setSheet("new")} data-testid="add-workout">Add a workout <Arrow /></button>
+          </>
+          )}
+        </Sheet>
       )}
       {undo && (
         <div role="status" className="toast" data-testid="workout-undo">
@@ -87,8 +94,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   );
 }
 
-function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRow | null; date: string; onClose: () => void; onDelete?: () => void }) {
-  const sheet = useRef<SheetHandle>(null);
+function WorkoutForm({ initial, date, onSaved, onDelete }: { initial: WorkoutRow | null; date: string; onSaved: () => void; onDelete?: () => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -105,7 +111,7 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
     start(async () => {
       try {
         const r = await saveWorkout(fd);
-        if (r.ok) sheet.current?.close();
+        if (r.ok) onSaved();
         else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
       } catch {
         setMessage("You're offline. Workouts need a connection.");
@@ -122,7 +128,6 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
   );
 
   return (
-    <Sheet ref={sheet} title={initial ? "Edit workout" : "Add workout"} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={onSubmit}>
         {field("type", "Type", { defaultValue: initial?.type ?? "", placeholder: "Push day, 5k run…", maxLength: 60, "data-autofocus": initial ? undefined : "" } as React.InputHTMLAttributes<HTMLInputElement>)}
         <div className="grid grid-cols-2 items-end gap-x-8 gap-y-3">
@@ -140,6 +145,5 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
           <button type="submit" className="btn flex-1" disabled={pending}>{pending ? "Saving…" : "Save"} <Arrow /></button>
         </div>
       </form>
-    </Sheet>
   );
 }

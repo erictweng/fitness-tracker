@@ -1,8 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Arrow } from "./arrow";
 import { FreshOnReturn } from "./fresh-on-return";
 import { NavigationLink } from "./navigation-link";
+import { PageFade } from "./page-fade";
+import { useFailed } from "./saves";
 
 export type Tab = "today" | "foods" | "history" | "settings";
 
@@ -36,6 +39,8 @@ export function TabBar({ active, date, onAdd }: { active: Tab; date?: string; on
   return (
     <nav aria-label="Main" className="linen fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]" data-testid="tab-bar">
       <FreshOnReturn />
+      <PageFade />
+      {!onAdd && <SaveFailed />}
       <div className="mx-auto flex max-w-md items-center px-3">
         <Item tab="today" href={day("today", "/")} label="Calendar" active={active} />
         <Item tab="foods" href={day("foods", "/foods")} label="Food" active={active} />
@@ -48,5 +53,17 @@ export function TabBar({ active, date, onAdd }: { active: Tab; date?: string; on
         <Item tab="settings" href="/settings" label="Settings" active={active} />
       </div>
     </nav>
+  );
+}
+
+/** A save failed after you moved on: Calendar reopens it with what you typed. */
+function SaveFailed() {
+  const [first] = useFailed();
+  if (!first) return null;
+  return (
+    <div role="alert" className="toast" data-testid="save-failed">
+      <span className="truncate text-warn">Couldn&apos;t save {first.name || "your entry"}</span>
+      <NavigationLink className="text-btn -mr-3 text-accent" href="/">Fix <Arrow /></NavigationLink>
+    </div>
   );
 }

@@ -1,113 +1,137 @@
 "use client";
 
-import { Fragment, Suspense, use, useState } from "react";
+import { Fragment, Suspense, use, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Choices } from "@/app/choices";
+import { EASE_OUT, reduced, rollDigits } from "@/app/motion";
+import { useEntries } from "@/app/saves";
+import { Slide } from "@/app/slide";
+import type { EntryRow } from "./day-log";
 import type { MacroAverage } from "@/lib/domain/averages";
-import { macroText, type Totals } from "@/lib/domain/entries";
+import { kcalText, macroText, totals, type Totals } from "@/lib/domain/entries";
 import type { Trend } from "@/lib/history-data";
-import { MonthGrid, MonthGridLoading } from "./month-grid";
+import { lastTrend, MonthGrid, MonthGridLoading, weeksOf } from "./month-grid";
+import { setMode, useMode, type Mode } from "./number-mode";
 
-type Mode = "day" | 7 | 30;
 type Target = { kcal: number; protein_g: number } | null;
-type Props = { date: string; totals: Totals; target: Target; trend: Promise<Trend | null> };
+type Props = { date: string; entries: EntryRow[]; target: Target; trend: Promise<Trend | null> };
 
 const MODES: { id: Mode; label: string }[] = [{ id: "day", label: "Day" }, { id: 7, label: "7-day avg" }, { id: 30, label: "30-day avg" }];
 
 /** The month at a glance, then four numbers: for the open day, or averaged over the days before it. */
-export function DaySummary({ date, totals, target, trend }: Props) {
-  const [mode, setMode] = useState<Mode>("day");
-  const [reading, setReading] = useState<string | null>(null);
+export function DaySummary({ date, entries, target, trend }: Props) {
+  const mode = useMode();
+  const t = totals(useEntries(entries, date));
   return (
     <>
-      <section className="flex flex-col" aria-label="Month">
+      <section className="month" style={{ "--weeks": weeksOf(date) } as CSSProperties} aria-label="Month">
         <Suspense fallback={<MonthGridLoading date={date} />}>
-          <MonthGrid date={date} trend={trend} onRead={setReading} onOpen={() => setMode("day")} />
+          <MonthGrid date={date} trend={trend} />
         </Suspense>
-        <div className="flex h-11 items-center justify-center text-sm">
-          {reading ? (
-            <p className="truncate tabular-nums text-muted" data-testid="month-reading">{reading}</p>
-          ) : (
-            <div className="flex items-center" role="group" aria-label="Numbers show">
-              {MODES.map((m, i) => (
-                <Fragment key={m.id}>
-                  {i > 0 && <span className="text-muted" aria-hidden>·</span>}
-                  <button type="button" className="choice justify-center px-2.5" aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>{m.label}</button>
-                </Fragment>
-              ))}
-            </div>
-          )}
-        </div>
+        <Choices className="flex h-11 shrink-0 items-center justify-center text-sm" role="group" aria-label="Numbers show">
+          {MODES.map((m, i) => (
+            <Fragment key={m.id}>
+              {i > 0 && <span className="text-muted" aria-hidden>·</span>}
+              <button type="button" className="choice justify-center px-2.5" aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>{m.label}</button>
+            </Fragment>
+          ))}
+        </Choices>
       </section>
-      {mode === "day" ? (
-        <DayNumbers t={totals} target={target} />
-      ) : (
-        <Suspense fallback={<div className="min-h-[232px]" aria-hidden />}>
-          <AverageNumbers trend={trend} span={mode} />
+      {/* Both views are the same height and the same four numbers, so switching rolls the digits and moves nothing below. */}
+      <Slide k={date} outer="shrink-0" className="pb-6">
+        <Suspense fallback={<Numbers k={date} mode={mode} stats={averages(lastTrend(date), mode)} />}>
+          <LoadedNumbers date={date} mode={mode} t={t} target={target} trend={trend} />
         </Suspense>
-      )}
+      </Slide>
     </>
   );
 }
 
-const NUMBERS = "day-data grid grid-cols-2 gap-x-8 gap-y-6";
+const NUMBERS = "day-data grid grid-cols-2 gap-x-8 gap-y-[clamp(0.5rem,calc((100dvh-37rem)*0.13),2rem)]";
 
-function DayNumbers({ t, target }: { t: Totals; target: Target }) {
+type StatView = { id: string; label: string; big: string; small: string; share?: number | null; tone?: "warn" | "good"; eaten?: number };
+type Stats = { list: StatView[]; note?: string };
+
+function LoadedNumbers({ date, mode, t, target, trend }: { date: string; mode: Mode; t: Totals; target: Target; trend: Promise<Trend | null> }) {
+  if (mode === "day") return <Numbers k={date} mode={mode} stats={dayStats(t, target)} />;
+  const loaded = use(trend);
+  if (!loaded) return <p className="text-sm text-warn" role="alert">Couldn&apos;t load averages. Try again when you have signal.</p>;
+  return <Numbers k={date} mode={mode} stats={averages(loaded, mode)} />;
+}
+
+function dayStats(t: Totals, target: Target): Stats {
   // No target to count down from, so "0g" on a day with nothing logged would be a made-up number.
   const eaten = (known: number, missing: number) => (t.count === 0 ? "N/A" : macroText(Math.round(known), missing, t.count));
-  const kcalLeft = target ? target.kcal - t.kcal : null;
-  const proteinLeft = target ? Math.round((target.protein_g - t.protein) * 10) / 10 : null;
-  return (
-    <section className={NUMBERS} aria-label="Totals">
-      <Stat
-        label="Calories left"
-        big={kcalLeft === null ? "—" : String(kcalLeft)}
-        small={`${t.kcal} eaten${target ? ` / ${target.kcal}` : ""}`}
-        share={target ? t.kcal / target.kcal : null}
-        over={kcalLeft !== null && kcalLeft < 0}
-        testId="kcal"
-      />
-      <Stat
-        label="Protein left"
-        big={proteinLeft === null ? "—" : `${proteinLeft}g`}
-        small={`${macroText(t.protein, t.missingProtein, t.count)} eaten${target ? ` / ${target.protein_g}g` : ""}`}
-        share={target && target.protein_g > 0 ? t.protein / target.protein_g : null}
-        testId="protein"
-      />
-      <Stat label="Fat" big={eaten(t.fat, t.missingFat)} small="eaten" testId="fat" />
-      <Stat label="Carbs" big={eaten(t.carbs, t.missingCarbs)} small="eaten" testId="carbs" />
-    </section>
-  );
+  const kcal = target ? target.kcal - t.kcal : null;
+  const protein = target ? Math.round((target.protein_g - t.protein) * 10) / 10 : null;
+  const overKcal = kcal !== null && kcal < 0, overProtein = protein !== null && protein < 0;
+  return {
+    list: [
+      { id: "kcal", label: overKcal ? "Calories over" : "Calories left", big: kcal === null ? "—" : kcalText(Math.abs(kcal)), small: `${kcalText(t.kcal)} eaten${target ? ` / ${kcalText(target.kcal)}` : ""}`, share: target ? t.kcal / target.kcal : null, tone: overKcal ? "warn" : undefined, eaten: t.kcal },
+      { id: "protein", label: overProtein ? "Protein over" : "Protein left", big: protein === null ? "—" : `${Math.abs(protein)}g`, small: `${macroText(t.protein, t.missingProtein, t.count)} eaten${target ? ` / ${target.protein_g}g` : ""}`, share: target && target.protein_g > 0 ? t.protein / target.protein_g : null, tone: overProtein ? "good" : undefined },
+      { id: "fat", label: "Fat", big: eaten(t.fat, t.missingFat), small: "eaten" },
+      { id: "carbs", label: "Carbs", big: eaten(t.carbs, t.missingCarbs), small: "eaten" },
+    ],
+  };
 }
 
-const grams = (a: MacroAverage) => (a ? `${a.atLeast ? "≥" : ""}${a.value}g` : "N/A");
+/** Without a trend yet: same shape, blank numbers. */
+function averages(trend: Trend | null, mode: Mode): Stats {
+  const a = mode === "day" ? undefined : trend?.averages[mode];
+  const vs = a?.kcalVsTarget ?? null;
+  const macro = (m: MacroAverage | undefined) => (!a ? "\u00a0" : m ? `${m.atLeast ? "≥" : ""}${m.value}g` : "N/A");
+  return {
+    list: [
+      { id: "avg-kcal", label: "Avg calories", big: !a ? "\u00a0" : a.kcal === null ? "N/A" : kcalText(a.kcal), small: vs === null ? "a day" : vs === 0 ? "on target" : `${kcalText(Math.abs(vs))} ${vs > 0 ? "over" : "under"} target`, tone: vs !== null && vs > 0 ? "warn" : undefined },
+      { id: "avg-protein", label: "Avg protein", big: macro(a?.protein), small: "a day" },
+      { id: "avg-fat", label: "Avg fat", big: macro(a?.fat), small: "a day" },
+      { id: "avg-carbs", label: "Avg carbs", big: macro(a?.carbs), small: "a day" },
+    ],
+    note: a && `${a.logged} of ${mode} days logged`,
+  };
+}
 
-function AverageNumbers({ trend, span }: { trend: Promise<Trend | null>; span: 7 | 30 }) {
-  const a = use(trend)?.averages[span];
-  if (!a) return <p className="text-sm text-warn" role="alert">Couldn&apos;t load averages. Try again when you have signal.</p>;
-  const vs = a.kcalVsTarget;
+function Numbers({ k, mode, stats }: { k: string; mode: Mode; stats: Stats }) {
+  const avg = mode !== "day";
   return (
-    <section className="flex flex-col gap-2" aria-label={`${span}-day averages`} data-testid="averages">
+    <section aria-label={avg ? `${mode}-day averages` : "Totals"} data-testid={avg ? "averages" : "totals"}>
       <div className={NUMBERS}>
-        <Stat label="Avg calories" big={a.kcal === null ? "N/A" : String(a.kcal)} small={vs === null ? "a day" : vs === 0 ? "on target" : `${Math.abs(vs)} ${vs > 0 ? "over" : "under"} target`} over={vs !== null && vs > 0} testId="avg-kcal" />
-        <Stat label="Avg protein" big={grams(a.protein)} small="a day" testId="avg-protein" />
-        <Stat label="Avg fat" big={grams(a.fat)} small="a day" testId="avg-fat" />
-        <Stat label="Avg carbs" big={grams(a.carbs)} small="a day" testId="avg-carbs" />
+        {stats.list.map((s, i) => <Stat key={i} k={k} mode={mode} bar={i < 2} {...s} />)}
       </div>
-      <p className="text-sm text-muted" data-testid="days-logged">{a.logged} of {span} days logged</p>
+      {stats.note && <p className="absolute inset-x-0 bottom-1 text-center text-xs text-muted" data-testid="days-logged">{stats.note}</p>}
     </section>
   );
 }
 
-function Stat({ label, big, small, share = null, over = false, testId }: { label: string; big: string; small: string; share?: number | null; over?: boolean; testId: string }) {
+const TONE = { warn: "text-warn", good: "text-accent" };
+
+/** `bar` keeps the bar's space when there is no share to draw, so rows line up in both views. */
+function Stat({ id, k, mode, label, big, small, share = null, bar, tone, eaten }: StatView & { k: string; mode: Mode; bar: boolean }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const was = useRef({ k, mode, big, eaten });
+  // A new day slides in whole (Slide). On the same day, only the digits that changed roll.
+  useLayoutEffect(() => {
+    const p = was.current;
+    was.current = { k, mode, big, eaten };
+    if (p.k !== k || p.big === big || !big.trim() || !p.big.trim() || !host.current || reduced()) return;
+    const wait = document.querySelector("dialog[open]") ? 160 : 0; // let a closing sheet get out of the way
+    rollDigits(host.current, p.big, big, p.mode !== mode, wait);
+    if (p.mode === mode && eaten !== undefined && eaten > (p.eaten ?? eaten)) {
+      host.current.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 320, delay: wait + 220, easing: EASE_OUT });
+    }
+  }, [k, mode, big, eaten]);
   return (
-    <div className="flex min-w-0 flex-col" data-testid={`stat-${testId}`}>
-      <span className="text-sm text-muted">{label}</span>
-      <span className={`pb-1.5 font-serif text-[clamp(2.1rem,11.5vw,3rem)] leading-[1.15] font-medium tracking-tight whitespace-nowrap tabular-nums ${over ? "text-warn" : ""}`} data-testid={`${testId}-left`}>
-        {big.startsWith("≥") ? <><span className="mr-[0.06em] font-extrabold">≥</span>{big.slice(1)}</> : big}
+    <div className="flex min-w-0 flex-col" data-testid={`stat-${id}`}>
+      <span className="text-sm leading-[1.15rem] text-muted" data-testid={`${id}-label`}>{label}</span>
+      <span ref={host} className={`relative w-fit origin-left font-serif text-[clamp(2rem,min(11.5vw,6.2dvh),3rem)] leading-[1.1] font-medium tracking-tight whitespace-nowrap tabular-nums ${tone ? TONE[tone] : ""}`}>
+        <span className="block pb-0.5" data-testid={`${id}-left`}>
+          {big.startsWith("≥") ? <><span className="mr-[0.06em] font-extrabold">≥</span>{big.slice(1)}</> : big}
+        </span>
       </span>
-      <span className="text-sm text-muted tabular-nums" data-testid={`${testId}-eaten`}>{small}</span>
-      {share !== null && (
-        <span className="mt-2 block h-[3px] overflow-hidden rounded-full bg-border" aria-hidden>
-          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, share * 100))}%`, background: over ? "var(--warn)" : "var(--accent)" }} data-testid={`${testId}-bar`} />
+      <span className="text-sm leading-[1.15rem] text-muted tabular-nums" data-testid={`${id}-eaten`}>{small}</span>
+      {bar && (
+        <span className={`mt-1.5 block h-[3px] overflow-hidden rounded-full ${share === null ? "" : "bg-border"}`} aria-hidden>
+          {/* Keyed by day: it grows when you add food, and just arrives with a new day. */}
+          <span key={k} className="stat-bar" style={{ transform: `scaleX(${Math.min(1, Math.max(0, share ?? 0))})`, background: tone === "warn" ? "var(--warn)" : "var(--accent)" }} data-testid={`${id}-bar`} />
         </span>
       )}
     </div>

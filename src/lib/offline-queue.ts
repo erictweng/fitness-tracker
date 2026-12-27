@@ -11,6 +11,9 @@ import { applyStep, classify, resetItem, type SendResult } from "@/lib/domain/qu
  * on the phone and sent when it's back. Every queued item carries the client-generated
  * entry id(s), and the server upserts by id, so a retry never creates a duplicate.
  *
+ * A log is written here before it is sent and removed once the server answers. The sheet closes without
+ * waiting, so if the app is closed in between, the entry is still on the phone and goes out next time.
+ *
  * Stored in localStorage, keyed by user id, so a queue never syncs into another account.
  * Only *new* logs are queued; edits and deletes need a connection.
  */
@@ -65,6 +68,39 @@ function enqueue(userId: string, item: Pending) {
   writeQueue(userId, [...q, item]);
 }
 
+/** Being sent by this page right now: not "waiting", and not to be sent twice. Gone if the app is closed, which is the point. */
+const inFlight = new Set<string>();
+
+/**
+ * A page loaded while the last page's save was landing can miss it: read too early, and the queue is already
+ * empty. So each save leaves its time, and a page that started loading before that time refreshes once.
+ */
+const LAST_SAVE = "ft-last-save";
+const now = () => performance.timeOrigin + performance.now();
+let checkedLoad = false;
+
+async function send(kind: QueueKind, fd: FormData): Promise<Result> {
+  const r = await ACTIONS[kind](fd);
+  try { localStorage.setItem(LAST_SAVE, String(now())); } catch {}
+  return r;
+}
+
+function loadedDuringSave(): boolean {
+  if (checkedLoad) return false;
+  checkedLoad = true;
+  try {
+    return Number(localStorage.getItem(LAST_SAVE) ?? 0) > performance.timeOrigin;
+  } catch {
+    return false;
+  }
+}
+
+/** What the screen should list as waiting. */
+function waitingRaw(userId: string): string {
+  const raw = readRaw(userId);
+  return inFlight.size === 0 || raw === "[]" ? raw : JSON.stringify(readQueue(userId).filter((p) => !inFlight.has(p.key)));
+}
+
 export type SubmitOutcome = { status: "saved" } | { status: "queued" } | { status: "error"; result: Result & { ok: false } };
 
 /** Send a new log now, or keep it on the phone if there's no connection. */
@@ -81,11 +117,18 @@ export async function submitOrQueue(
     enqueue(userId, item);
     return { status: "queued" };
   }
+  inFlight.add(item.key);
   try {
-    const r = await ACTIONS[kind](fd);
+    enqueue(userId, item);
+  } catch { /* storage full or blocked: still send it */ }
+  try {
+    const r = await send(kind, fd);
+    inFlight.delete(item.key);
+    discardPending(userId, item.key);
     return r.ok ? { status: "saved" } : { status: "error", result: r };
   } catch {
     // The request never got an answer (dropped signal): keep it and retry later.
+    inFlight.delete(item.key);
     enqueue(userId, item);
     return { status: "queued" };
   }
@@ -104,10 +147,10 @@ export async function flushQueue(userId: string): Promise<number> {
   let saved = 0;
   try {
     for (const item of readQueue(userId)) {
-      if (item.failed) continue;
+      if (item.failed || inFlight.has(item.key)) continue;
       let r: Result;
       try {
-        r = await ACTIONS[item.kind](toFormData(item.fields));
+        r = await send(item.kind, toFormData(item.fields));
       } catch {
         break; // still offline (or the session needs a fresh sign-in): keep everything
       }
@@ -147,7 +190,8 @@ export function clearAllQueues() {
 }
 
 export function discardPending(userId: string, key: string) {
-  writeQueue(userId, readQueue(userId).filter((p) => p.key !== key));
+  const q = readQueue(userId);
+  if (q.some((p) => p.key === key)) writeQueue(userId, q.filter((p) => p.key !== key));
 }
 
 function subscribe(cb: () => void) {
@@ -161,13 +205,14 @@ function subscribe(cb: () => void) {
 
 /** Live view of this user's queue; syncs on load, when the phone comes back online, and every 30 s. */
 export function useOfflineQueue(userId: string): Pending[] {
-  const raw = useSyncExternalStore(subscribe, () => readRaw(userId), () => "[]");
+  const raw = useSyncExternalStore(subscribe, () => waitingRaw(userId), () => "[]");
   const router = useRouter();
   useEffect(() => {
     let alive = true;
     const run = async () => {
+      const missed = loadedDuringSave();
       const n = await flushQueue(userId);
-      if (n > 0 && alive) router.refresh();
+      if ((n > 0 || missed) && alive) router.refresh();
     };
     void run();
     window.addEventListener("online", run);

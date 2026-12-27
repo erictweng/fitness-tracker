@@ -4,10 +4,10 @@ import { DayScreen } from "@/app/day-nav";
 import { DayHeader } from "@/app/day-header";
 import { DayLog } from "@/app/today/day-log";
 import { isIsoDate } from "@/lib/domain/day";
-import { macroText, totals } from "@/lib/domain/entries";
 import { loadDayRows } from "@/lib/history-data";
 import { targetFor, todayFor } from "@/lib/profile";
 import { requireUser } from "@/lib/session";
+import { FoodTotals } from "@/app/foods/food-totals";
 import { FoodsManager } from "@/app/foods/foods-manager";
 
 /** Food: what you ate on the day, by meal, then your saved foods and meals. */
@@ -20,15 +20,12 @@ export default async function FoodsPage({ searchParams }: PageProps<"/foods">) {
   const raw = Array.isArray(sp.date) ? sp.date[0] : sp.date;
   const date = raw && isIsoDate(raw) && raw <= today ? raw : today;
   const [rows, target] = await Promise.all([loadDayRows(supabase, date), targetFor(supabase, date)]);
-  const t = totals(rows);
   const required = { protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs };
   return (
     <DayScreen base="/foods" date={date} today={today}>
       <div className="flex flex-col items-stretch">
         <DayHeader />
-        <p className="day-data text-center text-sm tabular-nums text-muted">
-          <span data-testid="kcal-eaten">{t.kcal} eaten{target ? ` / ${target.kcal}` : ""}</span> · protein {macroText(t.protein, t.missingProtein, t.count)}
-        </p>
+        <FoodTotals entries={rows} date={date} targetKcal={target?.kcal ?? null} />
       </div>
       <DayLog
         tab="foods"

@@ -112,7 +112,9 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
 
   // Archive rice: gone from pickers, but the meal still logs and says (archived)
   await page.goto("/foods");
-  await page.getByTestId("manage-foods").locator("li").filter({ hasText: "Rice" }).getByRole("button", { name: "Archive" }).click();
+  await page.getByTestId("manage-foods").locator("li").filter({ hasText: "Rice" }).getByRole("button").click();
+  await page.getByRole("dialog", { name: "Edit food" }).getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByTestId("archive-toast")).toContainText("Archived Rice");
   await expect(page.getByTestId("manage-foods")).not.toContainText("Rice");
   await page.goto("/foods");
   await page.getByTestId("add-food").click();
