@@ -1,20 +1,15 @@
 import type { ReactNode } from "react";
+import { shortDate, weekday, WEEKDAYS } from "@/lib/domain/day";
 import { niceTicks } from "@/lib/domain/ticks";
 import type { HistoryDay } from "@/lib/domain/history";
 
 const W = 340, H = 160, PL = 40, PR = 10, PT = 10, PB = 22;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** A week reads as weekdays; longer ranges as dates, at most five, counted back from the last day. */
 function dayLabels(dates: string[]): { i: number; text: string }[] {
   const n = dates.length;
   const every = n <= 7 ? 1 : Math.ceil(n / 5);
-  return dates.flatMap((iso, i) => {
-    if ((n - 1 - i) % every !== 0) return [];
-    const [y, m, d] = iso.split("-").map(Number);
-    return [{ i, text: n <= 7 ? WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] : `${MONTHS[m - 1]} ${d}` }];
-  });
+  return dates.flatMap((iso, i) => ((n - 1 - i) % every === 0 ? [{ i, text: n <= 7 ? WEEKDAYS[weekday(iso)].slice(0, 3) : shortDate(iso) }] : []));
 }
 
 /** Axis text is HTML over the SVG, so it stays 11px when the chart shrinks to fit a phone. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { attempt } from "@/app/attempt";
 import { syncWhoopNow } from "../whoop/actions";
 
 const COPY: Record<string, string> = {
@@ -21,7 +22,10 @@ export function WhoopSyncButton() {
         className="btn btn-ghost w-full"
         disabled={pending}
         data-testid="whoop-sync"
-        onClick={() => start(async () => setMsg(COPY[await syncWhoopNow()] ?? null))}
+        onClick={() => start(async () => {
+          const r = await attempt(syncWhoopNow);
+          setMsg(typeof r === "string" ? COPY[r] : r.message);
+        })}
       >
         {pending ? "Syncing…" : "Sync now"}
       </button>

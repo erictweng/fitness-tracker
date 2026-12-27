@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { EntryRow } from "@/lib/domain/entries";
 import type { Food } from "@/lib/domain/foods";
+import type { MealWithItems } from "@/lib/foods-data";
 import { submitOrQueue, type QueueKind } from "@/lib/offline-queue";
 import { updateEntry } from "./entries/actions";
-import type { EntryRow } from "./today/day-log";
-import type { Picker } from "./today/add-sheet";
 
 /**
  * Saving without waiting. The sheet closes at once and the new numbers show straight away; the save runs
@@ -19,7 +19,7 @@ export type Save = {
   rows: EntryRow[];
   name: string;
   food?: Food;
-  meal?: Picker["meals"][number];
+  meal?: MealWithItems;
 };
 export type Failed = Save & { key: string; errors: Record<string, string>; message: string | null };
 type Shown = EntryRow & { settled?: boolean };

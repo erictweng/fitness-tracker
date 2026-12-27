@@ -23,7 +23,8 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   reporter: [["list"]],
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  // Phone first. Desktop tests ask for their own size.
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", viewport: { width: 390, height: 844 } },
   webServer: [
     {
       command: `npx next build && npx next start -p ${PORT} -H 127.0.0.1`,

@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { must } from "@/lib/db";
 import { getUserContext } from "@/lib/session";
 import { targetFor, todayFor } from "@/lib/profile";
-import { isIsoDate } from "@/lib/domain/day";
+import { dayIn, one } from "@/lib/search-params";
 import { shouldSuggest } from "@/lib/domain/weight";
 import { latestWeighIn, loadWhoopDays, suggestionFor } from "@/lib/suggest";
 import { whoopStatus } from "@/lib/whoop/sync";
@@ -17,7 +17,7 @@ import { AUTH_ERROR_COPY, isAuthErrorCode } from "@/lib/auth-errors";
 export default async function Home({ searchParams }: PageProps<"/">) {
   await connection();
   const sp = await searchParams;
-  const rawError = Array.isArray(sp.auth_error) ? sp.auth_error[0] : sp.auth_error;
+  const rawError = one(sp.auth_error);
   const authError = isAuthErrorCode(rawError) ? AUTH_ERROR_COPY[rawError] : null;
   const configured = getSupabaseConfig() !== null;
   const context = configured ? await getUserContext() : null;
@@ -58,8 +58,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   if (profile.onboarded_at === null) redirect("/onboarding");
 
   const today = todayFor(profile);
-  const rawDate = Array.isArray(sp.date) ? sp.date[0] : sp.date;
-  const date = rawDate && isIsoDate(rawDate) && rawDate <= today ? rawDate : today;
+  const date = dayIn(sp.date, today);
 
   const trend = loadTrend(supabase, date, today); // not awaited: streams in behind the day's log
   const [target, lastWeighIn, sugg, rows, workouts, whoopDays, whoop] = await Promise.all([
@@ -86,6 +85,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={must(workouts, "workouts") ?? []} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} openAdd={sp.add === "1"} trend={trend} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={must(workouts, "workouts") ?? []} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} trend={trend} />
   );
 }

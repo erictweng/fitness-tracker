@@ -1,33 +1,38 @@
 "use client";
 
-import { Fragment, Suspense, use, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Fragment, Suspense, use, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Choices } from "@/app/choices";
 import { EASE_OUT, reduced, rollDigits } from "@/app/motion";
 import { useEntries } from "@/app/saves";
 import { Slide } from "@/app/slide";
-import type { EntryRow } from "./day-log";
 import type { MacroAverage } from "@/lib/domain/averages";
-import { kcalText, macroText, totals, type Totals } from "@/lib/domain/entries";
+import { kcalText, macroText, totals, type EntryRow, type Totals } from "@/lib/domain/entries";
 import type { Trend } from "@/lib/history-data";
 import { lastTrend, MonthGrid, MonthGridLoading, weeksOf } from "./month-grid";
 import { setMode, useMode, type Mode } from "./number-mode";
 
 type Target = { kcal: number; protein_g: number } | null;
-type Props = { date: string; entries: EntryRow[]; target: Target; trend: Promise<Trend | null> };
+type Props = { date: string; entries: EntryRow[]; target: Target; trend: Promise<Trend | null>; more: ReactNode; children: ReactNode };
 
 const MODES: { id: Mode; label: string }[] = [{ id: "day", label: "Day" }, { id: 7, label: "7-day avg" }, { id: 30, label: "30-day avg" }];
 
-/** The month at a glance, then four numbers: for the open day, or averaged over the days before it. */
-export function DaySummary({ date, entries, target, trend }: Props) {
+/**
+ * The month at a glance, then four numbers: for the open day, or averaged over the days before it.
+ * On a phone these are the lines of one screen. On a desktop the month stands on the left with `children`
+ * under it, and the numbers and `more` on the right (globals.css, .day-columns).
+ */
+export function DaySummary({ date, entries, target, trend, more, children }: Props) {
   const mode = useMode();
   const t = totals(useEntries(entries, date));
   return (
-    <>
-      <section className="month" style={{ "--weeks": weeksOf(date) } as CSSProperties} aria-label="Month">
+    <div className="day-columns">
+      <section className="month fit-gap" style={{ "--weeks": weeksOf(date) } as CSSProperties} aria-label="Month">
         <Suspense fallback={<MonthGridLoading date={date} />}>
           <MonthGrid date={date} trend={trend} />
         </Suspense>
-        <Choices className="flex h-11 shrink-0 items-center justify-center text-sm" role="group" aria-label="Numbers show">
+      </section>
+      <div className="day-side">
+        <Choices className="flex h-11 shrink-0 items-center justify-center text-sm lg:-mx-2.5 lg:-mt-3 lg:-mb-4 lg:justify-start" role="group" aria-label="Numbers show">
           {MODES.map((m, i) => (
             <Fragment key={m.id}>
               {i > 0 && <span className="text-muted" aria-hidden>·</span>}
@@ -35,14 +40,16 @@ export function DaySummary({ date, entries, target, trend }: Props) {
             </Fragment>
           ))}
         </Choices>
-      </section>
-      {/* Both views are the same height and the same four numbers, so switching rolls the digits and moves nothing below. */}
-      <Slide k={date} outer="shrink-0" className="pb-6">
-        <Suspense fallback={<Numbers k={date} mode={mode} stats={averages(lastTrend(date), mode)} />}>
-          <LoadedNumbers date={date} mode={mode} t={t} target={target} trend={trend} />
-        </Suspense>
-      </Slide>
-    </>
+        {/* Both views are the same height and the same four numbers, so switching rolls the digits and moves nothing below. */}
+        <Slide k={date} outer="fit-gap shrink-0" className="pb-6">
+          <Suspense fallback={<Numbers k={date} mode={mode} stats={averages(lastTrend(date), mode)} />}>
+            <LoadedNumbers date={date} mode={mode} t={t} target={target} trend={trend} />
+          </Suspense>
+        </Slide>
+        {more}
+      </div>
+      <div className="day-rest">{children}</div>
+    </div>
   );
 }
 

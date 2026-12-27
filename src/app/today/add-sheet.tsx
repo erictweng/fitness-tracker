@@ -1,33 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type Ref } from "react";
-import { MEAL_LABEL, MEALS, type Meal } from "@/lib/domain/day";
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import type { Meal } from "@/lib/domain/day";
 import { macroText, totals, type Required } from "@/lib/domain/entries";
 import { foodSummary, scaleFood, searchFoods, type Food } from "@/lib/domain/foods";
+import type { FoodLibrary, MealWithItems } from "@/lib/foods-data";
 import { Arrow } from "@/app/arrow";
+import { Field, MealSelect } from "@/app/field";
 import type { Failed, Save } from "@/app/saves";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { EntryForm } from "./entry-form";
 
-export type Picker = {
-  foods: Food[];
-  recents: Food[];
-  meals: { id: string; name: string; items: { id: string; servings: number; food: Food }[] }[];
-};
-
 type Props = {
   ref?: Ref<SheetHandle>;
-  picker: Picker;
+  picker: FoodLibrary;
   required: Required;
   draft?: Failed;
   defaultMeal: Meal;
   logDate: () => string;
   onSave: (s: Save) => string | null;
   onClose: () => void;
+  /** Where saved foods are managed, or null when they are already on this screen. */
+  manageHref: string | null;
 };
 
-type View = { kind: "pick" } | { kind: "quick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: Picker["meals"][number] };
+const MANAGE = "text-btn -ml-3 self-start text-sm text-muted";
+
+type View = { kind: "pick" } | { kind: "quick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: MealWithItems };
 
 function viewOf(draft?: Failed): View {
   if (draft?.food) return { kind: "food", food: draft.food };
@@ -36,7 +36,10 @@ function viewOf(draft?: Failed): View {
 }
 
 /** One sheet; choosing a food, a meal or Quick add changes what's inside it. */
-export function AddSheet({ ref, picker, required, draft, defaultMeal, logDate, onSave, onClose }: Props) {
+export function AddSheet({ ref, picker, required, draft, defaultMeal, logDate, onSave, onClose, manageHref }: Props) {
+  const sheet = useRef<SheetHandle>(null);
+  useImperativeHandle(ref, () => ({ close: () => sheet.current?.close() }));
+  const toSaved = useRef(false);
   const [view, setView] = useState<View>(() => viewOf(draft));
   const [q, setQ] = useState("");
   // Recents already show at the top, so the full list only repeats them while searching.
@@ -46,7 +49,7 @@ export function AddSheet({ ref, picker, required, draft, defaultMeal, logDate, o
   }, [picker, q]);
 
   return (
-    <Sheet ref={ref} view={view.kind} title={view.kind === "quick" ? "Quick add" : "Add food"} onClose={onClose} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
+    <Sheet ref={sheet} view={view.kind} title={view.kind === "quick" ? "Quick add" : "Add food"} onClose={() => { onClose(); if (toSaved.current) document.getElementById("saved-foods")?.scrollIntoView(); }} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
         {view.kind === "pick" && (
           <>
             <input
@@ -86,7 +89,11 @@ export function AddSheet({ ref, picker, required, draft, defaultMeal, logDate, o
                 </li>
               )}
             </List>}
-            <Link href="/foods" className="text-btn -ml-3 self-start text-sm text-muted">Manage foods & meals <Arrow /></Link>
+            {manageHref ? (
+              <Link href={manageHref} className={MANAGE}>Manage foods & meals <Arrow /></Link>
+            ) : (
+              <button type="button" className={MANAGE} onClick={() => { toSaved.current = true; sheet.current?.close(); }}>Manage foods & meals <Arrow /></button>
+            )}
           </>
         )}
 
@@ -109,22 +116,11 @@ function List({ title, testId, children }: { title: string; testId: string; chil
 function FoodRow({ food, onPick }: { food: Food; onPick: () => void }) {
   return (
     <li>
-      <button type="button" className="press flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
+      <button type="button" className="press row-hover flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
         <span>{food.name}</span>
         <span className="text-xs text-muted">{foodSummary(food)}</span>
       </button>
     </li>
-  );
-}
-
-function MealSelect({ value, onChange }: { value: Meal; onChange: (m: Meal) => void }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">Meal</span>
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value as Meal)}>
-        {MEALS.map((m) => <option key={m} value={m}>{MEAL_LABEL[m]}</option>)}
-      </select>
-    </label>
   );
 }
 
@@ -158,13 +154,13 @@ function FoodAmount({ food, draft, defaultMeal, logDate, onSave }: StepProps & {
         <p className="text-sm text-muted">{foodSummary(food)}</p>
       </div>
       <div className="flex gap-8">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="text-sm text-muted">{unit === "grams" ? "Grams" : "Servings"}</span>
+        <div className="flex-1">
+          <Field label={unit === "grams" ? "Grams" : "Servings"}>
           <input className="input" inputMode="decimal" aria-label="Amount" value={qty} onChange={(e) => { setQty(e.target.value); setErr(null); }} />
-        </label>
+          </Field>
+        </div>
         {food.serving_g && (
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted">Unit</span>
+          <Field label="Unit">
             <select
               className="input"
               aria-label="Unit"
@@ -178,20 +174,20 @@ function FoodAmount({ food, draft, defaultMeal, logDate, onSave }: StepProps & {
               <option value="servings">servings</option>
               <option value="grams">grams</option>
             </select>
-          </label>
+          </Field>
         )}
       </div>
       <p className="text-sm tabular-nums" data-testid="amount-preview">
         {preview ? `${Math.round(preview.kcal)} kcal · ${preview.protein_g === null ? "protein N/A" : `${preview.protein_g}g protein`}` : "—"}
       </p>
-      <MealSelect value={meal} onChange={setMeal} />
+      <MealSelect value={meal} onChange={(e) => setMeal(e.target.value as Meal)} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
       <button type="button" className="btn" onClick={add}>Add <Arrow /></button>
     </div>
   );
 }
 
-function MealConfirm({ meal, draft, defaultMeal, logDate, onSave }: StepProps & { meal: Picker["meals"][number] }) {
+function MealConfirm({ meal, draft, defaultMeal, logDate, onSave }: StepProps & { meal: MealWithItems }) {
   const [slot, setSlot] = useState<Meal>((field(draft, "meal") as Meal) || defaultMeal);
   const [err, setErr] = useState<string | null>(reason(draft));
   const sent = useRef(false);
@@ -225,7 +221,7 @@ function MealConfirm({ meal, draft, defaultMeal, logDate, onSave }: StepProps & 
         ))}
       </ul>
       <p className="text-sm tabular-nums">Total {kcal} kcal · protein {macroText(t.protein, t.missingProtein, t.count)}</p>
-      <MealSelect value={slot} onChange={setSlot} />
+      <MealSelect value={slot} onChange={(e) => setSlot(e.target.value as Meal)} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
       <button type="button" className="btn" onClick={log}>Log meal <Arrow /></button>
     </div>

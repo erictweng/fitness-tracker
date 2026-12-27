@@ -2,9 +2,9 @@ import { Arrow } from "@/app/arrow";
 import { DayScreen } from "@/app/day-nav";
 import { DayHeader } from "@/app/day-header";
 import { NavigationLink } from "@/app/navigation-link";
-import { totals } from "@/lib/domain/entries";
-import type { Profile, Target } from "@/lib/profile";
-import { DayLog, type EntryRow } from "./day-log";
+import { totals, type EntryRow } from "@/lib/domain/entries";
+import { requiredMacros, type Profile, type Target } from "@/lib/profile";
+import { DayLog } from "./day-log";
 import type { Trend } from "@/lib/history-data";
 import { DaySummary } from "./day-summary";
 import { SuggestionCard } from "./suggestion-card";
@@ -23,12 +23,11 @@ type Props = {
   latestKg: number | null;
   suggestion: { kcal: number; protein: number; fromKcal: number; fromProtein: number; burnSource: "formula" | "whoop" } | null;
   whoop: { connected: boolean; day: DayRow | null };
-  openAdd: boolean;
   /** Month heat map and averages; streams in after the rest. */
   trend: Promise<Trend | null>;
 };
 
-export function TodayView({ profile, date, today, target, entries, workouts, latestKg, suggestion, whoop, openAdd, trend }: Props) {
+export function TodayView({ profile, date, today, target, entries, workouts, latestKg, suggestion, whoop, trend }: Props) {
   const u = profile.weight_unit;
   const isToday = date === today;
 
@@ -36,31 +35,37 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
     <DayScreen base="/" date={date} today={today}>
       <DayHeader />
 
-      <DaySummary date={date} entries={entries} target={target} trend={trend} />
-
-      <div className="rows day-data shrink-0">
-        {suggestion && <SuggestionCard {...suggestion} />}
-        <NavigationLink href="/weight" prefetch className="row" data-testid="weight-line">
-          <span>Weight</span>
-          <span className="flex items-center gap-2 text-sm tabular-nums">
-            {latestKg === null ? "Log a weigh-in" : `${toDisplayWeight(latestKg, u).toFixed(1)} ${u}`}
-            <Arrow />
-          </span>
-        </NavigationLink>
-        {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
-        <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
-      </div>
-      {whoop.connected && isToday && <WhoopAutoSync />}
-      <DayLog
-        tab="today"
-        userId={profile.user_id}
-        entries={entries}
+      <DaySummary
         date={date}
-        timezone={profile.timezone}
-        dayEndHour={profile.day_end_hour}
-        required={{ protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs }}
-        openAdd={openAdd}
-      />
+        entries={entries}
+        target={target}
+        trend={trend}
+        more={
+          <div className="rows day-data fit-gap shrink-0">
+            {suggestion && <SuggestionCard {...suggestion} />}
+            <NavigationLink href="/weight" prefetch className="row" data-testid="weight-line">
+              <span>Weight</span>
+              <span className="flex items-center gap-2 text-sm tabular-nums">
+                {latestKg === null ? "Log a weigh-in" : `${toDisplayWeight(latestKg, u).toFixed(1)} ${u}`}
+                <Arrow />
+              </span>
+            </NavigationLink>
+            {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
+          </div>
+        }
+      >
+        <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
+        {whoop.connected && isToday && <WhoopAutoSync />}
+        <DayLog
+          tab="today"
+          userId={profile.user_id}
+          entries={entries}
+          date={date}
+          timezone={profile.timezone}
+          dayEndHour={profile.day_end_hour}
+          required={requiredMacros(profile)}
+        />
+      </DaySummary>
     </DayScreen>
   );
 }

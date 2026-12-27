@@ -1,4 +1,4 @@
-import { addDays } from "./day";
+import { addDays, weekday } from "./day";
 import { targetOn, type DayEntry, type TargetRow } from "./history";
 
 export const HEATMAP_WEEKS = 13;
@@ -23,12 +23,6 @@ export type HeatDay = {
 };
 
 export type WorkoutRow = { log_date: string; minutes: number };
-
-/** 0 = Sunday … 6 = Saturday. */
-export function weekday(isoDate: string): number {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
 
 /** First day of the grid: the Sunday that puts `today` in the last of `weeks` columns. */
 export function heatmapStart(today: string, weeks = HEATMAP_WEEKS): string {

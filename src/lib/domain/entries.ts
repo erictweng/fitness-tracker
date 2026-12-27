@@ -1,8 +1,20 @@
+import { isIsoDate, MEALS, type Meal } from "./day";
+
 export type Macros = { kcal: number; protein_g: number | null; fat_g: number | null; carbs_g: number | null };
 export type EntryLike = Macros & { deleted_at?: string | null };
 
 /** Macros sum only the entries that have a value; `missing…` counts the rest (unknown ≠ 0). */
 export type Totals = { kcal: number; protein: number; fat: number; carbs: number; count: number; missingProtein: number; missingFat: number; missingCarbs: number };
+
+/** A logged food as the screens use it. */
+export type EntryRow = Macros & {
+  id: string;
+  name: string;
+  meal: Meal;
+  source: "app" | "claude";
+  log_date: string;
+  notes: string | null;
+};
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -47,6 +59,16 @@ export const NOTES_MAX = 280;
 export type Parsed =
   | { ok: true; value: EntryInput; warnings: string[]; needsConfirm: boolean }
   | { ok: false; errors: Record<string, string> };
+
+/** The day and meal a log is for. `latest` is the last day that can be logged to. */
+export function parseDayMeal(form: { get(k: string): FormDataEntryValue | null }, latest: string) {
+  const logDate = String(form.get("log_date") ?? ""), meal = String(form.get("meal") ?? "");
+  const errors: Record<string, string> = {};
+  if (!isIsoDate(logDate)) errors.log_date = "Bad date.";
+  else if (logDate > latest) errors.log_date = "Can't log a future day.";
+  if (!MEALS.includes(meal as Meal)) errors.meal = "Pick a meal.";
+  return { logDate, meal, errors };
+}
 
 function num(raw: FormDataEntryValue | null | undefined): number | null | "bad" {
   const s = String(raw ?? "").trim();

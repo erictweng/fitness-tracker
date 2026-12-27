@@ -2,6 +2,9 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { attemptForm } from "@/app/attempt";
+import { Field } from "@/app/field";
+import { keepFields } from "@/app/keep-fields";
 import { completeOnboarding, type OnboardingState } from "./actions";
 import { DEFAULT_ADJUST, suggestTargets, type Activity, type Goal, type ProteinRule, type Sex } from "@/lib/domain/targets";
 import { ageOn } from "@/lib/domain/day";
@@ -10,7 +13,7 @@ import { ftInToCm, fromDisplayWeight } from "@/lib/domain/units";
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: ProteinRule; proteinValue: number }) {
-  const [state, action, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, null);
+  const [state, action, pending] = useActionState<OnboardingState, FormData>(attemptForm(completeOnboarding), null);
   const [f, setF] = useState({
     sex: "", birth_date: "", height_unit: "ftin", height_ft: "", height_in: "", height_cm: "",
     weight_unit: "lb", weight: "", activity: "", goal: "cut",
@@ -35,19 +38,19 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
   const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-4">
       <input type="hidden" name="timezone" value={tz} />
-      <Field label="Sex (for the burn estimate)" error={err.sex}>
+      <Field group label="Sex (for the burn estimate)" error={err.sex}>
         <select name="sex" aria-label="Sex" className="input" value={f.sex} onChange={set("sex")} required>
           <option value="" disabled>Choose…</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
         </select>
       </Field>
-      <Field label="Birth date" error={err.birth_date}>
+      <Field group label="Birth date" error={err.birth_date}>
         <input name="birth_date" aria-label="Birth date" type="date" className="input" value={f.birth_date} onChange={set("birth_date")} required />
       </Field>
-      <Field label="Height" error={err.height}>
+      <Field group label="Height" error={err.height}>
         <div className="flex gap-2">
           {f.height_unit === "ftin" ? (
             <>
@@ -63,7 +66,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
           </select>
         </div>
       </Field>
-      <Field label="Current weight" error={err.weight}>
+      <Field group label="Current weight" error={err.weight}>
         <div className="flex gap-2">
           <input name="weight" inputMode="decimal" className="input" aria-label="Weight" value={f.weight} onChange={set("weight")} required />
           <select name="weight_unit" className="input max-w-24" aria-label="Weight unit" value={f.weight_unit} onChange={set("weight_unit")}>
@@ -72,7 +75,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
           </select>
         </div>
       </Field>
-      <Field label="How active are you?" error={err.activity}>
+      <Field group label="How active are you?" error={err.activity}>
         <select name="activity" aria-label="Activity" className="input" value={f.activity} onChange={set("activity")} required>
           <option value="" disabled>Choose…</option>
           <option value="sedentary">Sedentary (desk job, little exercise)</option>
@@ -81,7 +84,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
           <option value="very_active">Very active (6–7 hard workouts a week)</option>
         </select>
       </Field>
-      <Field label="Goal" error={err.goal}>
+      <Field group label="Goal" error={err.goal}>
         <select name="goal" aria-label="Goal" className="input" value={f.goal} onChange={set("goal")}>
           <option value="cut">Cut (lose fat)</option>
           <option value="maintain">Maintain</option>
@@ -117,15 +120,5 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
       {state?.message && <p role="alert" className="text-warn">{state.message}</p>}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : "Start logging"} <Arrow /></button>
     </form>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-sm text-muted">{label}</span>
-      {children}
-      {error && <span className="text-sm text-warn">{error}</span>}
-    </div>
   );
 }

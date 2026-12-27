@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { decide } from "./actions";
 import { isAllowedRedirect } from "@/lib/oauth-redirects";
+import { one } from "@/lib/search-params";
 
 const CAN = [
   "Log food you tell it about (it estimates the numbers)",
@@ -24,7 +25,7 @@ function host(uri: string) {
 export default async function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   await connection();
   const sp = await searchParams;
-  const id = Array.isArray(sp.authorization_id) ? sp.authorization_id[0] : sp.authorization_id;
+  const id = one(sp.authorization_id);
   const shell = (body: React.ReactNode) => (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 p-6">{body}</main>
   );

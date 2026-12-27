@@ -1,13 +1,19 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { crossFade, ghostOf, reduced } from "./motion";
+import { crossFade, ghostOf, justWentBack, reduced } from "./motion";
 
 const TABS = ["/", "/foods", "/history", "/settings"];
 type Left = { ghost: HTMLElement; path: string; day: boolean; at: number };
 let left: Left | null = null;
-let swiped = 0;
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { swiped = performance.now(); });
+
+/** What to fade in: the largest pieces that don't hold something that must stay put (the menu, an open sheet, a steady date). */
+function pieces(box: Element, still: string): Element[] {
+  return [...box.children].flatMap((el) => {
+    if (el.matches(still)) return [];
+    return el.querySelector(still) || getComputedStyle(el).display === "contents" ? pieces(el, still) : [el];
+  });
+}
 
 /**
  * Cross-fades from one screen to the next; the bottom bar stays put. Going into a sub-page moves it in
@@ -21,13 +27,12 @@ export function PageFade() {
     const path = location.pathname, day = main.classList.contains("page-day");
     const from = left;
     left = null;
-    // iOS animates its own swipe back, so a second animation would play the page twice.
-    if (from && from.path !== path && performance.now() - from.at < 1000 && performance.now() - swiped > 500 && !reduced()) {
+    if (from && from.path !== path && performance.now() - from.at < 1000 && !justWentBack() && !reduced()) {
       const depth = (p: string) => (TABS.includes(p) ? 0 : 1);
       const steady = from.day && day; // Calendar and Food share the date row
       if (steady) from.ghost.querySelector("header")!.style.visibility = "hidden";
       document.body.append(from.ghost);
-      crossFade(from.ghost, [...main.children].filter((c) => !c.matches(`nav, dialog, .toast, .loading-pill${steady ? ", header" : ""}`)), depth(path) - depth(from.path));
+      crossFade(from.ghost, pieces(main, `nav[data-testid=tab-bar], dialog, .toast, .loading-pill${steady ? ", header" : ""}`), depth(path) - depth(from.path));
     }
     return () => {
       const r = main.getBoundingClientRect(), ghost = ghostOf(main);

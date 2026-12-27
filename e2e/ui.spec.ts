@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { addDays } from "../src/lib/domain/day";
 import { admin, localDate, onboard, resetUser, signIn, userId } from "./helpers";
 
@@ -149,8 +149,8 @@ test("heat map: slide across to pick days; over days carry a mark; picking a dat
   await admin.from("entries").insert({ id: crypto.randomUUID(), user_id: await userId(U), log_date: over, meal: "lunch", name: "Party", kcal: 3500, protein_g: 90, source: "app" });
   await page.goto("/history");
   const cell = (d: string) => page.locator(`[data-testid=heat-cell][data-date="${d}"]`);
-  await expect(cell(over).locator("span")).toHaveCount(1);
-  await expect(cell(addDays(today(), -1)).locator("span")).toHaveCount(0);
+  await expect(cell(over).locator("[aria-hidden]")).toHaveCount(1);
+  await expect(cell(addDays(today(), -1)).locator("[aria-hidden]")).toHaveCount(0);
   const a = (await cell(addDays(today(), -28)).boundingBox())!, b = (await cell(over).boundingBox())!;
   await page.mouse.move(a.x + 9, a.y + 9);
   await page.mouse.down();
@@ -223,6 +223,13 @@ test("month heat map: covers the month on screen; tap or slide to open a day", a
   await expect(page.getByTestId("day-ring")).toHaveAttribute("data-day", today());
   const levels = await map.locator("[data-date]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-date")!, e.getAttribute("data-level")!]));
   for (const [d, level] of levels) expect(level === "future", d).toBe(d > today());
+  // Tapping a day that hasn't come yet does nothing.
+  const future = levels.filter(([, level]) => level === "future").at(-1);
+  if (future) {
+    await cell(future[0]).click();
+    await expect(page.getByTestId("month-reading")).toHaveCount(0);
+    await expect(page).toHaveURL((u) => !u.searchParams.has("date"));
+  }
 
   await page.goto("/?date=2026-10-31");
   await expect(map.locator("[data-date]")).toHaveCount(31);
@@ -279,5 +286,194 @@ test("Today header: date centered; five buttons; numbers fit the smallest phone"
   const spill = await page.locator("[data-testid^=stat-]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
   expect(spill).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await ctx.close();
+});
+
+test("saved settings stay on screen, so saving again keeps them", async ({ browser }) => {
+  const S = "sage@e2e.test";
+  expect((await resetUser(S, { invite: true })).error).toBeNull();
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await signIn(page, S);
+
+  // Setup: a refused field leaves the other choices alone.
+  await page.waitForURL(/\/onboarding$/);
+  await page.getByLabel("Sex", { exact: true }).selectOption("female");
+  await page.getByLabel("Birth date").fill("2000-01-15");
+  await page.getByLabel("Height feet").fill("9");
+  await page.getByLabel("Weight", { exact: true }).fill("150");
+  await page.getByLabel("Activity").selectOption("light");
+  await page.getByLabel("Goal").selectOption("maintain");
+  await page.getByRole("button", { name: "Start logging" }).click();
+  await expect(page.getByText(/Height looks off/)).toBeVisible();
+  await expect(page.getByLabel("Sex", { exact: true })).toHaveValue("female");
+  await expect(page.getByLabel("Goal")).toHaveValue("maintain");
+  await page.getByLabel("Height feet").fill("5");
+  await page.getByRole("button", { name: "Start logging" }).click();
+  await page.waitForURL((u) => u.pathname === "/");
+
+  const uid = await userId(S);
+  const stored = async () => (await admin.from("profiles").select("goal, goal_adjust_kcal, activity_level, weight_unit, day_end_hour").eq("user_id", uid).single()).data;
+
+  await page.goto("/settings/goal");
+  await page.getByLabel("Goal").selectOption("bulk");
+  await page.getByLabel("Activity").selectOption("moderate");
+  await page.getByLabel(/Daily surplus/).fill("300");
+  for (let i = 0; i < 2; i++) {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await page.getByRole("button", { name: "Save goal" }).click();
+    await saved;
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save goal" })).toBeEnabled();
+    await expect(page.getByLabel("Goal")).toHaveValue("bulk");
+    await expect(page.getByLabel("Activity")).toHaveValue("moderate");
+    expect(await stored()).toMatchObject({ goal: "bulk", goal_adjust_kcal: 300, activity_level: "moderate" });
+  }
+  // A new protein rule starts empty: "1" per lb must not become 1 gram a day.
+  await page.getByLabel("Protein rule").selectOption("fixed");
+  await expect(page.getByLabel("Grams / day")).toHaveValue("");
+
+  await page.goto("/settings/logging");
+  await page.getByLabel("Weight unit").selectOption("kg");
+  await page.getByLabel("Day ends at").selectOption("0");
+  for (let i = 0; i < 2; i++) {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await page.getByRole("button", { name: "Save logging" }).click();
+    await saved;
+    await expect(page.getByRole("button", { name: "Save logging" })).toBeEnabled();
+    await expect(page.getByLabel("Weight unit")).toHaveValue("kg");
+    expect(await stored()).toMatchObject({ weight_unit: "kg", day_end_hour: 0 });
+  }
+  await ctx.close();
+});
+
+test("equal weigh-ins, meal names, Back after adding, ranges and managing foods from a past day", async ({ browser }) => {
+  const uid = await userId(U);
+  const past = addDays(today(), -3);
+  await admin.from("weigh_ins").delete().eq("user_id", uid);
+  expect((await admin.from("weigh_ins").insert([0, -1].map((d) => ({ id: crypto.randomUUID(), user_id: uid, log_date: addDays(today(), d), weight_kg: 80 })))).error).toBeNull();
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await signIn(page, U);
+
+  // The same weight twice still draws a chart with a scale.
+  await page.goto("/weight");
+  await expect(page.locator("figure svg circle").first()).toBeVisible();
+  expect(await page.locator("figure svg").first().evaluate((s) => s.outerHTML.includes("NaN"))).toBe(false);
+
+  // Changing the range keeps your place on History.
+  await page.goto("/history");
+  await page.getByRole("link", { name: "30 days" }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await page.getByRole("link", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/range=30$/);
+  await expect(page.getByRole("link", { name: "30 days" })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
+
+  // + from History, close it, look at Weight, go Back: the sheet stays closed.
+  await page.getByTestId("add-food").click();
+  await expect(page.getByRole("dialog", { name: "Add food" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByTestId("weight-line").click();
+  await expect(page).toHaveURL(/\/weight$/);
+  await page.goBack();
+  await expect(page.getByTestId("day-title")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Managing foods stays on the day you were on.
+  await page.goto(`/foods?date=${past}`);
+  await page.getByTestId("add-food").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Manage foods" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Saved foods" })).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`date=${past}$`));
+  await page.goto(`/?date=${past}`);
+  await page.getByTestId("add-food").click();
+  await page.getByRole("dialog").getByRole("link", { name: "Manage foods" }).click();
+  await expect(page).toHaveURL(new RegExp(`/foods\\?date=${past}$`));
+
+  // The meal editor shows each food's name beside its servings.
+  await page.getByRole("button", { name: "+ New meal" }).click();
+  await page.getByLabel("Add a food to this meal").selectOption({ label: "Oats" });
+  expect((await page.getByTestId("meal-items").getByText("Oats").boundingBox())!.width).toBeGreaterThan(100);
+  await ctx.close();
+});
+
+test("desktop: menu on the left, two columns, settings beside their list; the phone keeps its layout", async ({ browser }) => {
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 1440, height: 800 } });
+  const page = await ctx.newPage();
+  await signIn(page, U);
+  const box = async (l: Locator) => (await l.boundingBox())!;
+
+  // The bar's five links stand on the left with their names, adding food first.
+  const menu = page.getByTestId("tab-bar");
+  for (const name of ["Add food", "Calendar", "Food", "History", "Settings"]) await expect(menu.getByText(name, { exact: true })).toBeVisible();
+  expect((await box(menu.getByText("Add food"))).y).toBeLessThan((await box(menu.getByText("Calendar"))).y);
+  expect((await box(menu)).x + (await box(menu)).width).toBeLessThanOrEqual((await box(page.getByRole("heading", { level: 1 }))).x);
+
+  // Month left, numbers right, and the page fits the window.
+  const month = page.getByTestId("month-heatmap");
+  await expect(month).toBeVisible();
+  expect((await box(month)).x + (await box(month)).width).toBeLessThan((await box(page.getByTestId("stat-kcal"))).x);
+  for (const path of PAGES) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+    await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
+  }
+
+  // The first Tab offers the menu.
+  await page.goto("/");
+  await expect(month).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Go to menu" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("add-food")).toBeFocused();
+
+  // A mouse reads a day by passing over it.
+  await month.locator(`[data-date="${today()}"]`).hover();
+  await expect(page.getByTestId("month-reading")).toContainText("kcal");
+  await page.mouse.move(1300, 780);
+  await expect(page.getByTestId("month-reading")).toHaveCount(0);
+
+  // Letting go of the mouse outside a sheet keeps it, and what was typed; a click outside closes it.
+  await page.getByTestId("add-food").click();
+  await page.getByTestId("quick-add").click();
+  const sheet = page.getByRole("dialog", { name: "Quick add" });
+  await sheet.getByLabel("Calories").fill("450");
+  const field = await box(sheet.getByLabel("Calories"));
+  await page.mouse.move(field.x + 20, field.y + field.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(60, 700, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  await expect(sheet.getByLabel("Calories")).toHaveValue("450");
+  await page.mouse.click(60, 700);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Settings opens its first page beside the list, and saving updates the list.
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\/targets$/);
+  await page.getByRole("link", { name: /^Logging/ }).click();
+  await expect(page.getByRole("heading", { name: "Logging" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Logging/ })).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Weight unit").selectOption("kg");
+  await page.getByRole("button", { name: "Save logging" }).click();
+  await expect(page.getByRole("link", { name: /^Logging/ })).toContainText("kg");
+
+  // On a phone it is the list, or the page opened from it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("link", { name: /^Logging/ })).toBeHidden();
+  await page.locator("header").getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("link", { name: /^Logging/ })).toContainText("kg");
+  // It starts at the top, also on a short phone after scrolling another screen.
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto("/history");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByText("Calendar", { exact: true })).toBeHidden();
   await ctx.close();
 });
