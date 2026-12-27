@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
+import { attempt } from "@/app/attempt";
 import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { foodSummary, type Food } from "@/lib/domain/foods";
 import type { Required } from "@/lib/domain/entries";
-import { deleteMeal, saveFood, saveMeal, setFoodArchived } from "./actions";
+import { deleteMeal, saveFood, saveMeal, setFoodArchived, type FoodResult } from "./actions";
 
 type Meal = { id: string; name: string; items: { id: string; servings: number; food: Food }[] };
 
@@ -15,7 +16,12 @@ export function FoodsManager({ required }: { required: Required }) {
   const [editingFood, setEditingFood] = useState<Food | "new" | null>(null);
   const [editingMeal, setEditingMeal] = useState<Meal | "new" | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [, start] = useTransition();
+  const archive = (id: string, archived: boolean) => start(async () => {
+    const r = await attempt(() => setFoodArchived(id, archived));
+    setProblem(r.ok ? null : (r.message ?? "Couldn't update. Try again."));
+  });
   const active = foods.filter((f) => !f.archived_at);
   const archived = foods.filter((f) => f.archived_at);
 
@@ -26,6 +32,7 @@ export function FoodsManager({ required }: { required: Required }) {
           <h2 className="text-xl">Saved foods</h2>
           <button type="button" className="text-btn -mr-3 text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
         </div>
+        {problem && <p role="alert" className="text-sm text-warn">{problem}</p>}
         {active.length === 0 && <p className="text-sm text-muted">None yet.</p>}
         <ul className="rows" data-testid="manage-foods">
           {active.map((f) => (
@@ -34,7 +41,7 @@ export function FoodsManager({ required }: { required: Required }) {
                 <span>{f.name}</span>
                 <span className="text-xs text-muted">{foodSummary(f)}</span>
               </button>
-              <button type="button" className="text-btn -mr-3 text-sm text-muted" onClick={() => start(async () => { await setFoodArchived(f.id, true); })}>
+              <button type="button" className="text-btn -mr-3 text-sm text-muted" onClick={() => archive(f.id, true)}>
                 Archive
               </button>
             </li>
@@ -50,7 +57,7 @@ export function FoodsManager({ required }: { required: Required }) {
             {archived.map((f) => (
               <li key={f.id} className="flex items-center justify-between text-muted">
                 <span>{f.name}</span>
-                <button type="button" className="text-btn -mr-3 text-sm text-accent" onClick={() => start(async () => { await setFoodArchived(f.id, false); })}>
+                <button type="button" className="text-btn -mr-3 text-sm text-accent" onClick={() => archive(f.id, false)}>
                   Restore
                 </button>
               </li>
@@ -100,7 +107,7 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
           const fd = new FormData(e.currentTarget);
           if (food) fd.set("id", food.id);
           start(async () => {
-            const r = await saveFood(fd);
+            const r = await attempt(() => saveFood(fd));
             if (r.ok) sheet.current?.close();
             else { setErrors(r.errors ?? {}); setMsg(r.message ?? null); }
           });
@@ -145,6 +152,12 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const finish = (save: () => Promise<FoodResult>) => start(async () => {
+    const r = await attempt(save);
+    if (r.ok) return sheet.current?.close();
+    setErrors(r.errors ?? {});
+    setMsg(r.message ?? null);
+  });
   const known = new Map([...foods, ...(meal?.items.map((i) => i.food) ?? [])].map((f) => [f.id, f]));
 
   return (
@@ -187,7 +200,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
       {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
       <div className="flex gap-2">
         {meal && (
-          <button type="button" className="btn btn-ghost text-danger" onClick={() => start(async () => { await deleteMeal(meal.id); sheet.current?.close(); })}>
+          <button type="button" className="btn btn-ghost text-danger" onClick={() => finish(() => deleteMeal(meal.id))}>
             Delete meal
           </button>
         )}
@@ -200,11 +213,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
             if (meal) fd.set("id", meal.id);
             fd.set("name", name);
             fd.set("items", JSON.stringify(items.map((i) => ({ food_id: i.food_id, servings: Number(i.servings) }))));
-            start(async () => {
-              const r = await saveMeal(fd);
-              if (r.ok) sheet.current?.close();
-              else { setErrors(r.errors ?? {}); setMsg(r.message ?? null); }
-            });
+            finish(() => saveMeal(fd));
           }}
         >
           Save meal <Arrow />

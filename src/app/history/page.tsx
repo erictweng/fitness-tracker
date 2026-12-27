@@ -29,7 +29,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
   const [entries, workouts, targetRows, weighIns] = await Promise.all([
     loadDayEntries(supabase, heatFrom, today),
     loadWorkoutMinutes(supabase, heatFrom, today),
-    supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", today).order("effective_from"),
+    supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", today).order("effective_from").order("created_at"),
     loadWeighIns(supabase, addDays(from, -6), today),
   ]);
   const targets = must(targetRows, "targets");

@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { attemptForm } from "@/app/attempt";
 import { keepFields } from "@/app/keep-fields";
 import { completeOnboarding, type OnboardingState } from "./actions";
 import { DEFAULT_ADJUST, suggestTargets, type Activity, type Goal, type ProteinRule, type Sex } from "@/lib/domain/targets";
@@ -11,7 +12,7 @@ import { ftInToCm, fromDisplayWeight } from "@/lib/domain/units";
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: ProteinRule; proteinValue: number }) {
-  const [state, action, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, null);
+  const [state, action, pending] = useActionState<OnboardingState, FormData>(attemptForm(completeOnboarding), null);
   const [f, setF] = useState({
     sex: "", birth_date: "", height_unit: "ftin", height_ft: "", height_in: "", height_cm: "",
     weight_unit: "lb", weight: "", activity: "", goal: "cut",
@@ -36,7 +37,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
   const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
 
   return (
-    <form onSubmit={keepFields(action)} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-4">
       <input type="hidden" name="timezone" value={tz} />
       <Field label="Sex (for the burn estimate)" error={err.sex}>
         <select name="sex" aria-label="Sex" className="input" value={f.sex} onChange={set("sex")} required>

@@ -52,7 +52,7 @@ export async function deleteWeighIn(logDate: string): Promise<WeightResult> {
     .is("deleted_at", null)
     .select("weight_kg")
     .maybeSingle();
-  if (error) return { ok: false, message: "Couldn't delete." };
+  if (error) return { ok: false, message: "Couldn't delete. Try again." };
   done();
   return { ok: true, logDate, previousKg: data ? Number(data.weight_kg) : null };
 }
@@ -61,12 +61,11 @@ export async function deleteWeighIn(logDate: string): Promise<WeightResult> {
 export async function restoreWeighIn(logDate: string, previousKg: number | null): Promise<WeightResult> {
   const { supabase } = await requireUser();
   if (!isIsoDate(logDate)) return { ok: false, message: "Bad request." };
-  if (previousKg === null) {
-    await supabase.from("weigh_ins").update({ deleted_at: new Date().toISOString() }).eq("log_date", logDate);
-  } else {
-    if (!(previousKg >= 30 && previousKg <= 230)) return { ok: false, message: "Bad request." };
-    await supabase.rpc("save_weigh_in", { p_id: crypto.randomUUID(), p_log_date: logDate, p_weight_kg: previousKg });
-  }
+  if (previousKg !== null && !(previousKg >= 30 && previousKg <= 230)) return { ok: false, message: "Bad request." };
+  const { error } = previousKg === null
+    ? await supabase.from("weigh_ins").update({ deleted_at: new Date().toISOString() }).eq("log_date", logDate)
+    : await supabase.rpc("save_weigh_in", { p_id: crypto.randomUUID(), p_log_date: logDate, p_weight_kg: previousKg });
+  if (error) return { ok: false, message: "Couldn't undo. Try again." };
   done();
   return { ok: true, logDate, previousKg: null };
 }

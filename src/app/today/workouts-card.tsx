@@ -2,40 +2,22 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
+import { attempt } from "@/app/attempt";
 import { Sheet, type SheetHandle } from "@/app/sheet";
+import { UndoToast, useUndoDelete } from "@/app/undo";
 import { parseWorkout, burned } from "@/lib/domain/workouts";
 import { NOTES_MAX } from "@/lib/domain/entries";
 import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions";
 
 export type WorkoutRow = { id: string; type: string; minutes: number; kcal: number | null; notes: string | null; source: string };
 
+const OFFLINE = "You're offline. Workouts need a connection.";
+
 /** Workouts for the day. Burned calories are context only: the calorie target never changes. */
 export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: WorkoutRow[]; date: string; whoopBurn?: number | null }) {
   const [sheet, setSheet] = useState<WorkoutRow | "new" | null>(null);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [undo, setUndo] = useState<WorkoutRow | null>(null);
-  const [, start] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const visible = workouts.filter((w) => !hidden.has(w.id));
+  const { visible, undo, problem, remove, undoRemove } = useUndoDelete(workouts, { remove: deleteWorkout, restore: restoreWorkout, offline: OFFLINE });
   const b = burned(visible);
-
-  function remove(w: WorkoutRow) {
-    setSheet(null);
-    setHidden((h) => new Set(h).add(w.id));
-    setUndo(w);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setUndo(null), 5000);
-    start(async () => { await deleteWorkout(w.id); });
-  }
-  function undoRemove() {
-    if (!undo) return;
-    const id = undo.id;
-    setUndo(null);
-    start(async () => {
-      await restoreWorkout(id);
-      setHidden((h) => { const n = new Set(h); n.delete(id); return n; });
-    });
-  }
 
   return (
     <section className="day-data flex flex-col" data-testid="workouts">
@@ -43,6 +25,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
         <h2 className="text-xl">Workouts</h2>
         <button type="button" className="text-btn -my-3 -mr-3 text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
       </div>
+      {problem && <p role="alert" className="text-sm text-warn">{problem}</p>}
       {visible.length === 0 ? (
         <p className="pt-1 text-sm text-muted">None logged.</p>
       ) : (
@@ -74,15 +57,10 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
           initial={sheet === "new" ? null : sheet}
           date={date}
           onClose={() => setSheet(null)}
-          onDelete={sheet === "new" ? undefined : () => remove(sheet)}
+          onDelete={sheet === "new" ? undefined : () => { setSheet(null); remove(sheet); }}
         />
       )}
-      {undo && (
-        <div role="status" className="toast" data-testid="workout-undo">
-          <span className="truncate">Deleted {undo.type}</span>
-          <button type="button" className="text-btn -mr-3 text-accent" onClick={undoRemove}>Undo</button>
-        </div>
-      )}
+      {undo && <UndoToast onUndo={undoRemove} testId="workout-undo">Deleted {undo.type}</UndoToast>}
     </section>
   );
 }
@@ -103,13 +81,9 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
     fd.set("log_date", date);
     fd.set("mode", initial ? "edit" : "new");
     start(async () => {
-      try {
-        const r = await saveWorkout(fd);
-        if (r.ok) sheet.current?.close();
-        else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
-      } catch {
-        setMessage("You're offline. Workouts need a connection.");
-      }
+      const r = await attempt(() => saveWorkout(fd), navigator.onLine ? undefined : OFFLINE);
+      if (r.ok) sheet.current?.close();
+      else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
     });
   }
 

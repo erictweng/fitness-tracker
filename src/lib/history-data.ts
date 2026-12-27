@@ -69,7 +69,7 @@ export async function loadTrend(supabase: SupabaseClient, date: string, today: s
   try {
     const [entries, { data, error }] = await Promise.all([
       loadDayEntries(supabase, back < first ? back : first, to),
-      supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", to).order("effective_from"),
+      supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", to).order("effective_from").order("created_at"),
     ]);
     if (error) throw new Error(`trend targets: ${error.code}`);
     const targets = data ?? [];

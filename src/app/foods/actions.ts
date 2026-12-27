@@ -46,7 +46,7 @@ export async function setFoodArchived(id: string, archived: boolean): Promise<Fo
   const { supabase } = await requireUser();
   if (!UUID.test(id)) return { ok: false, message: "Bad request." };
   const { error } = await supabase.from("foods").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", id);
-  if (error) return { ok: false, message: "Couldn't update." };
+  if (error) return { ok: false, message: "Couldn't update. Try again." };
   done();
   return { ok: true };
 }
@@ -133,12 +133,13 @@ export async function saveMeal(form: FormData): Promise<FoodResult> {
   }
   if (Object.keys(errors).length) return { ok: false, errors };
 
-  let mealId = id;
+  let mealId = id, old: string[] = [];
   if (id) {
     if (!UUID.test(id)) return { ok: false, message: "Bad request." };
     const { error } = await supabase.from("meals").update({ name }).eq("id", id);
-    if (error) return { ok: false, message: "Couldn't save." };
-    await supabase.from("meal_items").delete().eq("meal_id", id);
+    const had = await supabase.from("meal_items").select("id").eq("meal_id", id);
+    if (error || had.error) return { ok: false, message: "Couldn't save." };
+    old = had.data.map((i) => i.id);
   } else {
     const { data, error } = await supabase.from("meals").insert({ name }).select("id").single();
     if (error) return { ok: false, message: "Couldn't save." };
@@ -149,7 +150,14 @@ export async function saveMeal(form: FormData): Promise<FoodResult> {
     .insert(items.map((i) => ({ meal_id: mealId, food_id: i.food_id, servings: Number(i.servings) })));
   if (error) {
     console.error("saveMeal items failed", error.code);
+    if (!id) await supabase.from("meals").delete().eq("id", mealId); // or every retry leaves an empty meal behind
     return { ok: false, message: "Couldn't save the foods in this meal." };
+  }
+  // The old foods go last: if saving the new ones fails, the meal still has what it had.
+  const cleared = old.length ? await supabase.from("meal_items").delete().in("id", old) : null;
+  if (cleared?.error) {
+    console.error("saveMeal clearing failed", cleared.error.code);
+    return { ok: false, message: "Couldn't remove the old foods, so some may show twice. Save again." };
   }
   done();
   return { ok: true, id: mealId };
@@ -159,7 +167,7 @@ export async function deleteMeal(id: string): Promise<FoodResult> {
   const { supabase } = await requireUser();
   if (!UUID.test(id)) return { ok: false, message: "Bad request." };
   const { error } = await supabase.from("meals").delete().eq("id", id);
-  if (error) return { ok: false, message: "Couldn't delete." };
+  if (error) return { ok: false, message: "Couldn't delete. Try again." };
   done();
   return { ok: true };
 }

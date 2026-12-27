@@ -32,16 +32,20 @@ export async function saveWorkout(form: FormData): Promise<WorkoutResult> {
   return { ok: true };
 }
 
-export async function deleteWorkout(id: string) {
+export async function deleteWorkout(id: string): Promise<WorkoutResult> {
   const { supabase } = await requireUser();
-  if (!UUID.test(id)) return;
-  await supabase.from("workouts").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  if (!UUID.test(id)) return { ok: false, message: "Bad request." };
+  const { error } = await supabase.from("workouts").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't delete. Try again." };
   revalidatePath("/");
+  return { ok: true };
 }
 
-export async function restoreWorkout(id: string) {
+export async function restoreWorkout(id: string): Promise<WorkoutResult> {
   const { supabase } = await requireUser();
-  if (!UUID.test(id)) return;
-  await supabase.from("workouts").update({ deleted_at: null }).eq("id", id);
+  if (!UUID.test(id)) return { ok: false, message: "Bad request." };
+  const { error } = await supabase.from("workouts").update({ deleted_at: null }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't undo. Try again." };
   revalidatePath("/");
+  return { ok: true };
 }

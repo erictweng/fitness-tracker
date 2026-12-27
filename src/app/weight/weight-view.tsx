@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
+import { attempt } from "@/app/attempt";
+import { UndoToast, useUndo } from "@/app/undo";
 import { toDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import type { WeighIn } from "@/lib/domain/weight";
 import { WeightChart, type WeightPoint } from "../history/charts";
@@ -17,20 +19,13 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
   const [date, setDate] = useState(today);
   const [value, setValue] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [undo, setUndo] = useState<{ text: string; logDate: string; previousKg: number | null } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { undo, offer } = useUndo<{ text: string; logDate: string; previousKg: number | null }>();
   const [pending, start] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const id = useRef<string | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const latestAvg = [...points].reverse().find((p) => p.avgKg !== null)?.avgKg ?? null;
   const last = recent[0];
-
-  function toast(text: string, logDate: string, previousKg: number | null) {
-    setUndo({ text, logDate, previousKg });
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setUndo(null), 5000);
-  }
 
   function save(e: React.FormEvent) {
     e.preventDefault();
@@ -40,12 +35,33 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
     fd.set("log_date", date);
     fd.set("weight", value);
     start(async () => {
-      const r = await saveWeighIn(fd);
+      const r = await attempt(() => saveWeighIn(fd));
       id.current = null;
       if (!r.ok) { setErrors(r.errors ?? { weight: r.message ?? "Couldn't save." }); return; }
       setErrors({});
       setValue("");
-      toast(r.previousKg === null ? `Saved ${value} ${unit}` : `Replaced ${show(r.previousKg)} ${unit}`, r.logDate, r.previousKg);
+      offer({ text: r.previousKg === null ? `Saved ${value} ${unit}` : `Replaced ${show(r.previousKg)} ${unit}`, logDate: r.logDate, previousKg: r.previousKg });
+    });
+  }
+
+  function remove(logDate: string) {
+    setProblem(null);
+    start(async () => {
+      const r = await attempt(() => deleteWeighIn(logDate));
+      if (!r.ok) setProblem(r.message ?? "Couldn't delete. Try again.");
+      else if (r.previousKg !== null) offer({ text: `Deleted ${show(r.previousKg)} ${unit}`, logDate, previousKg: r.previousKg });
+    });
+  }
+
+  function takeBack() {
+    if (!undo) return;
+    setProblem(null);
+    offer(null);
+    start(async () => {
+      const r = await attempt(() => restoreWeighIn(undo.logDate, undo.previousKg));
+      if (r.ok) return;
+      offer(undo);
+      setProblem(r.message ?? "Couldn't undo. Try again.");
     });
   }
 
@@ -87,6 +103,7 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
 
         <section className="flex flex-col gap-2 lg:-mt-1">
           <h2 className="text-xl">Recent</h2>
+          {problem && <p role="alert" className="text-sm text-warn">{problem}</p>}
           {recent.length === 0 && <p className="text-sm text-muted">No weigh-ins yet.</p>}
           <ul className="rows" data-testid="weigh-ins">
             {recent.map((w) => (
@@ -99,10 +116,7 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
                   type="button"
                   className="text-btn -mr-3 text-sm text-danger"
                   aria-label={`Delete ${w.log_date}`}
-                  onClick={() => start(async () => {
-                    const r = await deleteWeighIn(w.log_date);
-                    if (r.ok && r.previousKg !== null) toast(`Deleted ${show(r.previousKg)} ${unit}`, w.log_date, r.previousKg);
-                  })}
+                  onClick={() => remove(w.log_date)}
                 >
                   Delete
                 </button>
@@ -112,22 +126,7 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
         </section>
       </div>
 
-      {undo && (
-        <div role="status" className="toast" data-testid="undo-toast">
-          <span className="truncate">{undo.text}</span>
-          <button
-            type="button"
-            className="text-btn -mr-3 font-semibold text-accent"
-            onClick={() => {
-              const u = undo;
-              setUndo(null);
-              start(async () => { await restoreWeighIn(u.logDate, u.previousKg); });
-            }}
-          >
-            Undo
-          </button>
-        </div>
-      )}
+      {undo && <UndoToast onUndo={takeBack}>{undo.text}</UndoToast>}
     </>
   );
 }

@@ -6,10 +6,12 @@ import { logDateFor, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { macroText, NOTES_MAX, parseEntry, totals, type Required } from "@/lib/domain/entries";
 import { deleteEntry, restoreEntry, updateEntry, type EntryResult } from "../entries/actions";
 import { Arrow } from "@/app/arrow";
+import { attempt } from "@/app/attempt";
 import { useDay } from "@/app/day-nav";
 import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { TabBar } from "@/app/tab-bar";
+import { UndoToast, useUndoDelete } from "@/app/undo";
 import { AddSheet } from "./add-sheet";
 import { discardPending, retryPending, submitOrQueue, useOfflineQueue } from "@/lib/offline-queue";
 
@@ -46,56 +48,15 @@ export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, requi
   const { wanted, today } = useDay();
   const queue = useOfflineQueue(userId);
   const pendingHere = queue.filter((p) => p.preview.log_date === date);
-  const [notice, setNotice] = useState<string | null>(null);
   // Another screen's + button opens this one with ?add=1. Read from the address itself, so Back doesn't reopen the sheet.
   const openAdd = useSearchParams().get("add") === "1";
   const [adding, setAdding] = useState<false | "pick" | "quick">(openAdd ? "pick" : false);
   // "Today" is decided on the phone at entry time (spec: day rules). `wanted`: the day in the header, even while it loads.
   const logDate = () => (wanted === today ? logDateFor(new Date(), timezone, dayEndHour) : wanted);
   const [editing, setEditing] = useState<EntryRow | null>(null);
-  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [, start] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const { visible, undo, problem, remove, undoRemove } = useUndoDelete(entries, { remove: deleteEntry, restore: restoreEntry, offline: OFFLINE_EDIT });
 
   useEffect(() => { if (openAdd) window.history.replaceState(null, "", "/"); }, [openAdd]); // so a reload doesn't reopen it
-
-  const visible = entries.filter((e) => !hidden.has(e.id));
-
-  function remove(e: EntryRow) {
-    if (!navigator.onLine) { setEditing(null); setNotice(OFFLINE_EDIT); return; }
-    setNotice(null);
-    setHidden((h) => new Set(h).add(e.id));
-    setEditing(null);
-    setUndo({ id: e.id, name: e.name || `${e.kcal} kcal` });
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setUndo(null), 5000);
-    start(async () => {
-      try {
-        await deleteEntry(e.id);
-      } catch {
-        setHidden((h) => { const n = new Set(h); n.delete(e.id); return n; });
-        setUndo(null);
-        setNotice(OFFLINE_EDIT);
-      }
-    });
-  }
-
-  function undoRemove() {
-    if (!undo) return;
-    const id = undo.id;
-    setUndo(null);
-    start(async () => {
-      try {
-        await restoreEntry(id);
-        setHidden((h) => { const n = new Set(h); n.delete(id); return n; });
-      } catch {
-        setNotice("Couldn't undo while offline. Try again when you have signal.");
-      }
-    });
-  }
 
   return (
     <>
@@ -117,7 +78,7 @@ export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, requi
           ))}
         </div>
       )}
-      {notice && <p role="alert" className="text-sm text-warn" data-testid="offline-notice">{notice}</p>}
+      {problem && <p role="alert" className="text-sm text-warn" data-testid="offline-notice">{problem}</p>}
       {tab === "foods" && pendingHere.length > 0 && (
         <section className="flex flex-col gap-2" aria-label="Waiting to sync" data-testid="pending">
           <h2 className="text-xl">Waiting to sync</h2>
@@ -214,24 +175,15 @@ export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, requi
           onClose={() => setEditing(null)}
           submit={async (fd) => {
             if (!navigator.onLine) return { ok: false, message: OFFLINE_EDIT };
-            try {
-              return await updateEntry(fd);
-            } catch {
-              return { ok: false, message: OFFLINE_EDIT };
-            }
+            return attempt(() => updateEntry(fd));
           }}
           prepare={(fd) => { fd.set("id", editing.id); fd.set("log_date", editing.log_date); }}
           defaultMeal={editing.meal}
-          onDelete={() => remove(editing)}
+          onDelete={() => { setEditing(null); remove(editing); }}
         />
       )}
 
-      {undo && (
-        <div role="status" className="toast" data-testid="undo-toast">
-          <span className="truncate">Deleted {undo.name}</span>
-          <button type="button" className="text-btn -mr-3 text-accent" onClick={undoRemove}>Undo</button>
-        </div>
-      )}
+      {undo && <UndoToast onUndo={undoRemove}>Deleted {undo.name || `${undo.kcal} kcal`}</UndoToast>}
     </>
   );
 }

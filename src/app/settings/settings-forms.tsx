@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { attemptForm } from "@/app/attempt";
 import { keepFields } from "@/app/keep-fields";
 import { NavigationLink } from "@/app/navigation-link";
 import { saveGoal, saveLogging, saveTargets, type SettingsState } from "./actions";
@@ -16,7 +17,7 @@ type ProfileView = {
 };
 
 export function TargetsForm({ current, suggestion }: { current: { kcal: number; protein_g: number } | null; suggestion: Suggestion | null }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveTargets, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveTargets), null);
   const [kcal, setKcal] = useState(String(current?.kcal ?? suggestion?.kcal ?? ""));
   const [protein, setProtein] = useState(String(current?.protein_g ?? suggestion?.proteinG ?? ""));
   return (
@@ -51,7 +52,7 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
 }
 
 export function GoalForm({ profile }: { profile: ProfileView }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveGoal, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveGoal), null);
   const [goal, setGoal] = useState(profile.goal);
   const [heightUnit, setHeightUnit] = useState(profile.height_unit);
   const [rule, setRule] = useState(profile.protein_rule);
@@ -60,7 +61,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
   const err = (k: string) => e[k] && <span className="text-sm text-warn">{e[k]}</span>;
 
   return (
-    <form onSubmit={keepFields(action)} className="flex flex-col gap-5">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <label className="flex flex-col text-sm text-muted">Goal
         <select name="goal" className="input" value={goal} onChange={(ev) => setGoal(ev.target.value)}>
           <option value="cut">Cut</option><option value="maintain">Maintain</option><option value="bulk">Bulk</option>
@@ -131,9 +132,9 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
 }
 
 export function LoggingForm({ profile }: { profile: ProfileView }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveLogging, null);
+  const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveLogging), null);
   return (
-    <form onSubmit={keepFields(action)} className="flex flex-col gap-5">
+    <form action={action} onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-x-8 gap-y-2">
         <label className="flex flex-col text-sm text-muted">Weight unit
           <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>

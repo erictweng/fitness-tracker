@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { attemptForm } from "@/app/attempt";
 import { deleteAccount, removeUser, type DangerState } from "./actions";
 
 export function DeleteAccountForm() {
-  const [state, action, pending] = useActionState<DangerState, FormData>(deleteAccount, null);
+  const [state, action, pending] = useActionState<DangerState, FormData>(attemptForm(deleteAccount), null);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
@@ -33,7 +34,7 @@ export function DeleteAccountForm() {
 }
 
 export function RemoveUserForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState<DangerState, FormData>(removeUser, null);
+  const [state, action, pending] = useActionState<DangerState, FormData>(attemptForm(removeUser), null);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (

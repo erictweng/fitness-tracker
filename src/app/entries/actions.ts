@@ -99,7 +99,7 @@ export async function deleteEntry(id: string): Promise<EntryResult> {
     .from("entries")
     .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", id);
-  if (error) return { ok: false, message: "Couldn't delete." };
+  if (error) return { ok: false, message: "Couldn't delete. Try again." };
   revalidatePath("/");
   revalidatePath("/foods");
   return { ok: true };
@@ -112,7 +112,7 @@ export async function restoreEntry(id: string): Promise<EntryResult> {
     .from("entries")
     .update({ deleted_at: null, updated_at: new Date().toISOString() })
     .eq("id", id);
-  if (error) return { ok: false, message: "Couldn't undo." };
+  if (error) return { ok: false, message: "Couldn't undo. Try again." };
   revalidatePath("/");
   revalidatePath("/foods");
   return { ok: true };
