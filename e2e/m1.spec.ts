@@ -3,7 +3,7 @@ import { addDays } from "../src/lib/domain/day";
 import { suggestTargets } from "../src/lib/domain/targets";
 import { ftInToCm, lbToKg } from "../src/lib/domain/units";
 import { createClient } from "@supabase/supabase-js";
-import { admin, instantAt, localDate, PASSWORD, resetUser, signIn } from "./helpers";
+import { admin, instantAt, localDate, PASSWORD, resetUser, signIn, userId } from "./helpers";
 import { localSupabaseEnv } from "./local-env";
 
 const A = "alice@e2e.test";
@@ -175,8 +175,9 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   await ctx.close();
 
   // And at the API level: B's own token reads only B's rows, even though A's exist.
-  const { data: all } = await admin.from("entries").select("user_id");
-  expect(new Set((all ?? []).map((r) => r.user_id)).size).toBeGreaterThanOrEqual(2);
+  // Counted for A alone: reading every row stops at 1,000, which can all be one other test user.
+  const { count: ofA } = await admin.from("entries").select("*", { count: "exact", head: true }).eq("user_id", await userId(A));
+  expect(ofA).toBeGreaterThan(0);
   const sb = localSupabaseEnv();
   const asB = createClient(sb.API_URL, sb.PUBLISHABLE_KEY, { auth: { persistSession: false } });
   const { data: login } = await asB.auth.signInWithPassword({ email: B, password: PASSWORD });
