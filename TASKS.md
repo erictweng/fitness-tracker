@@ -89,3 +89,8 @@
 - [x] agent — Cards, filled buttons and boxed fields removed; rows, hairlines and arrows; date as text that opens the picker
 - [x] agent — Fat and carbs, 7/30-day averages, meals moved to Food, five-button bar
 - [ ] Eric — try it on a real iPhone, then merge PR #10
+
+## Settings and month grid fixes (2026-12-27, branch `fix/settings-keep-choices`)
+- [x] agent — Goal, Logging and setup dropdowns keep the saved choice on screen (they jumped back, and a second Save stored the old one)
+- [x] agent — Changing the protein rule clears the amount, so "1" per lb can't become 1 gram a day
+- [x] agent — Tapping a day that hasn't come yet in the month grid does nothing (it opened a day from the week before)

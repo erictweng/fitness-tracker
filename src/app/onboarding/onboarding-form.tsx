@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { keepFields } from "@/app/keep-fields";
 import { completeOnboarding, type OnboardingState } from "./actions";
 import { DEFAULT_ADJUST, suggestTargets, type Activity, type Goal, type ProteinRule, type Sex } from "@/lib/domain/targets";
 import { ageOn } from "@/lib/domain/day";
@@ -35,7 +36,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
   const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={keepFields(action)} className="flex flex-col gap-4">
       <input type="hidden" name="timezone" value={tz} />
       <Field label="Sex (for the burn estimate)" error={err.sex}>
         <select name="sex" aria-label="Sex" className="input" value={f.sex} onChange={set("sex")} required>

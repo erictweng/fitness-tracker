@@ -41,15 +41,15 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
     if (d !== date) start(() => router.push(d === today ? "/" : `/?date=${d}`));
   }
 
-  /** The whole plot is the target: the past day nearest the finger. */
+  /** The whole plot is the target: the day nearest the finger, or null when that day hasn't come yet. */
   function nearest(e: PointerEvent): string | null {
     let best: string | null = null, min = Infinity;
-    for (const el of plot.current!.querySelectorAll<HTMLElement>("button")) {
+    for (const el of plot.current!.querySelectorAll<HTMLElement>("[data-date]")) {
       const r = el.getBoundingClientRect();
       const dist = Math.hypot(e.clientX - r.left - r.width / 2, (e.clientY - r.top - r.height / 2) * 1.8);
       if (dist < min) { min = dist; best = el.dataset.date!; }
     }
-    return best;
+    return best && days.has(best) ? best : null;
   }
   function read(e: PointerEvent) {
     const d = nearest(e);

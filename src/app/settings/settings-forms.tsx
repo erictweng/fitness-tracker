@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Arrow } from "@/app/arrow";
+import { keepFields } from "@/app/keep-fields";
 import { NavigationLink } from "@/app/navigation-link";
 import { saveGoal, saveLogging, saveTargets, type SettingsState } from "./actions";
 import type { Suggestion } from "@/lib/domain/targets";
@@ -59,7 +60,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
   const err = (k: string) => e[k] && <span className="text-sm text-warn">{e[k]}</span>;
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <label className="flex flex-col text-sm text-muted">Goal
         <select name="goal" className="input" value={goal} onChange={(ev) => setGoal(ev.target.value)}>
           <option value="cut">Cut</option><option value="maintain">Maintain</option><option value="bulk">Bulk</option>
@@ -83,7 +84,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
           </select>
         </label>
         <label className="flex flex-col text-sm text-muted">{rule === "fixed" ? "Grams / day" : "Amount"}
-          <input name="protein_value" className="input" inputMode="decimal" defaultValue={profile.protein_value} key={rule} />
+          <input name="protein_value" className="input" inputMode="decimal" defaultValue={rule === profile.protein_rule ? profile.protein_value : ""} key={rule} />
           {err("protein_value")}
         </label>
       </div>
@@ -132,7 +133,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
 export function LoggingForm({ profile }: { profile: ProfileView }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveLogging, null);
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form onSubmit={keepFields(action)} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-x-8 gap-y-2">
         <label className="flex flex-col text-sm text-muted">Weight unit
           <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>

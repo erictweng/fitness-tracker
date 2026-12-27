@@ -223,6 +223,13 @@ test("month heat map: covers the month on screen; tap or slide to open a day", a
   await expect(cell(today())).toHaveClass(/ring-2/);
   const levels = await map.locator("[data-date]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-date")!, e.getAttribute("data-level")!]));
   for (const [d, level] of levels) expect(level === "future", d).toBe(d > today());
+  // Tapping a day that hasn't come yet does nothing.
+  const future = levels.filter(([, level]) => level === "future").at(-1);
+  if (future) {
+    await cell(future[0]).click();
+    await expect(page.getByTestId("month-reading")).toHaveCount(0);
+    await expect(page).toHaveURL((u) => !u.searchParams.has("date"));
+  }
 
   await page.goto("/?date=2026-10-31");
   await expect(map.locator("[data-date]")).toHaveCount(31);
@@ -277,5 +284,63 @@ test("Today header: date centered; five buttons; numbers fit the smallest phone"
   const spill = await page.locator("[data-testid^=stat-]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
   expect(spill).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await ctx.close();
+});
+
+test("saved settings stay on screen, so saving again keeps them", async ({ browser }) => {
+  const S = "sage@e2e.test";
+  expect((await resetUser(S, { invite: true })).error).toBeNull();
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await signIn(page, S);
+
+  // Setup: a refused field leaves the other choices alone.
+  await page.waitForURL(/\/onboarding$/);
+  await page.getByLabel("Sex", { exact: true }).selectOption("female");
+  await page.getByLabel("Birth date").fill("2000-01-15");
+  await page.getByLabel("Height feet").fill("9");
+  await page.getByLabel("Weight", { exact: true }).fill("150");
+  await page.getByLabel("Activity").selectOption("light");
+  await page.getByLabel("Goal").selectOption("maintain");
+  await page.getByRole("button", { name: "Start logging" }).click();
+  await expect(page.getByText(/Height looks off/)).toBeVisible();
+  await expect(page.getByLabel("Sex", { exact: true })).toHaveValue("female");
+  await expect(page.getByLabel("Goal")).toHaveValue("maintain");
+  await page.getByLabel("Height feet").fill("5");
+  await page.getByRole("button", { name: "Start logging" }).click();
+  await page.waitForURL((u) => u.pathname === "/");
+
+  const uid = await userId(S);
+  const stored = async () => (await admin.from("profiles").select("goal, goal_adjust_kcal, activity_level, weight_unit, day_end_hour").eq("user_id", uid).single()).data;
+
+  await page.goto("/settings/goal");
+  await page.getByLabel("Goal").selectOption("bulk");
+  await page.getByLabel("Activity").selectOption("moderate");
+  await page.getByLabel(/Daily surplus/).fill("300");
+  for (let i = 0; i < 2; i++) {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await page.getByRole("button", { name: "Save goal" }).click();
+    await saved;
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save goal" })).toBeEnabled();
+    await expect(page.getByLabel("Goal")).toHaveValue("bulk");
+    await expect(page.getByLabel("Activity")).toHaveValue("moderate");
+    expect(await stored()).toMatchObject({ goal: "bulk", goal_adjust_kcal: 300, activity_level: "moderate" });
+  }
+  // A new protein rule starts empty: "1" per lb must not become 1 gram a day.
+  await page.getByLabel("Protein rule").selectOption("fixed");
+  await expect(page.getByLabel("Grams / day")).toHaveValue("");
+
+  await page.goto("/settings/logging");
+  await page.getByLabel("Weight unit").selectOption("kg");
+  await page.getByLabel("Day ends at").selectOption("0");
+  for (let i = 0; i < 2; i++) {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
+    await page.getByRole("button", { name: "Save logging" }).click();
+    await saved;
+    await expect(page.getByRole("button", { name: "Save logging" })).toBeEnabled();
+    await expect(page.getByLabel("Weight unit")).toHaveValue("kg");
+    expect(await stored()).toMatchObject({ weight_unit: "kg", day_end_hour: 0 });
+  }
   await ctx.close();
 });
