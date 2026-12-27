@@ -3,6 +3,7 @@ import { PageHeader } from "@/app/page-header";
 import { TabBar } from "@/app/tab-bar";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { must } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { todayFor } from "@/lib/profile";
 import { addDays } from "@/lib/domain/day";
@@ -25,12 +26,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
 
   const heatFrom = heatmapStart(today); // always further back than the 30-day range
 
-  const [entries, workouts, { data: targets }, weighIns] = await Promise.all([
+  const [entries, workouts, targetRows, weighIns] = await Promise.all([
     loadDayEntries(supabase, heatFrom, today),
     loadWorkoutMinutes(supabase, heatFrom, today),
     supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", today).order("effective_from"),
     loadWeighIns(supabase, addDays(from, -6), today),
   ]);
+  const targets = must(targetRows, "targets");
   const days = historyDays({ from, to: today, entries, targets: targets ?? [], weighIns });
   const heat = heatmapDays({ from: heatFrom, to: today, entries, targets: targets ?? [], workouts });
   const u = profile.weight_unit;
@@ -44,6 +46,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
           <NavigationLink
             key={r}
             href={`/history?range=${r}`}
+            prefetch={r !== range}
             className="choice"
             aria-current={r === range ? "page" : undefined}
           >

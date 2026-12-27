@@ -1,6 +1,9 @@
+"use client";
+
+import Link from "next/link";
 import { Arrow } from "./arrow";
+import { useDay } from "./day-nav";
 import { DayPicker } from "./day-picker";
-import { NavigationLink } from "./navigation-link";
 import { addDays } from "@/lib/domain/day";
 
 function dayName(iso: string, today: string) {
@@ -10,20 +13,26 @@ function dayName(iso: string, today: string) {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 }
 
-/** ← December 26th, 2026 →, centered. Calendar and Food share it; `base` is the screen it moves within. */
-export function DayHeader({ base, date, today }: { base: "/" | "/foods"; date: string; today: string }) {
+/** ← December 26th, 2026 →, centered. Calendar and Food share it. Both neighbours are loaded ahead, so a tap is instant. */
+export function DayHeader() {
+  const { today, wanted } = useDay();
   return (
     <header className="flex flex-col">
-      <p className="sr-only" data-testid="day-title">{dayName(date, today)}</p>
+      <p className="sr-only" data-testid="day-title">{dayName(wanted, today)}</p>
       <nav className="-mx-3 flex items-center justify-between" aria-label="Day">
-        <NavigationLink className="icon-btn" href={`${base}?date=${addDays(date, -1)}`} aria-label="Previous day"><Arrow back /></NavigationLink>
-        <h1 className="text-[clamp(1.15rem,5.8vw,1.45rem)] whitespace-nowrap"><DayPicker base={base} date={date} today={today} /></h1>
-        {date === today ? (
-          <span className="w-11" aria-hidden />
-        ) : (
-          <NavigationLink className="icon-btn" href={`${base}?date=${addDays(date, 1)}`} aria-label="Next day"><Arrow /></NavigationLink>
-        )}
+        <Step to={addDays(wanted, -1)} label="Previous day" back />
+        <h1 className="text-[clamp(1.15rem,5.8vw,1.45rem)] whitespace-nowrap"><DayPicker /></h1>
+        {wanted === today ? <span className="w-11" aria-hidden /> : <Step to={addDays(wanted, 1)} label="Next day" />}
       </nav>
     </header>
+  );
+}
+
+function Step({ to, label, back }: { to: string; label: string; back?: boolean }) {
+  const { go, href } = useDay();
+  return (
+    <Link className="icon-btn" href={href(to)} prefetch scroll={false} aria-label={label} onNavigate={(e) => { e.preventDefault(); go(to); }}>
+      <Arrow back={back} />
+    </Link>
   );
 }

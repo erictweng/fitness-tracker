@@ -4,7 +4,7 @@ Order matters. Never paste keys or secrets into chat; paste them straight into t
 provider dashboards / Vercel. Values in `<angle brackets>` are placeholders.
 
 ## 1. Supabase project (free)
-1. https://supabase.com → New project → name `fitness-tracker`, region **West US**; save the DB password in your password manager.
+1. https://supabase.com → New project → name `fitness-tracker`, region **East US (North Virginia)**, next to the Vercel server (`iad1`); save the DB password in your password manager.
 2. **SQL Editor** → run every file in `supabase/migrations/` in order (`0001_init.sql`, then `0002_m1_onboarding.sql`, …). Each is safe to re-run. When a new migration lands later, run just that file.
 3. **SQL Editor** → paste `supabase/bootstrap_admin.sql.example`, replace `<your-google-email>` with your Google address → Run. (Makes you the first admin. Don't commit that edit.)
 4. **Project Settings → Data API**: copy the Project URL. **Project Settings → API Keys**: copy the publishable key (`sb_publishable_…`).

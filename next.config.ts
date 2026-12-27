@@ -13,6 +13,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Keep visited (dynamic) and preloaded (static) screens in the browser, in seconds. Every save clears
+  // them, and so does coming back to the app (fresh-on-return.tsx).
+  experimental: { staleTimes: { dynamic: 60, static: 180 } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

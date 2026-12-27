@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Activity, Goal, ProteinRule, Sex } from "./domain/targets";
 import type { WeightUnit } from "./domain/units";
 import { logDateFor } from "./domain/day";
+import { must } from "./db";
 
 export type Profile = {
   user_id: string;
@@ -28,7 +29,7 @@ export type Profile = {
 };
 
 export async function getProfile(supabase: SupabaseClient, userId: string): Promise<Profile | null> {
-  const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
+  const data = must(await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle(), "profile");
   if (!data) return null;
   return {
     ...data,
@@ -45,7 +46,7 @@ export type Target = { kcal: number; protein_g: number; effective_from: string }
 
 /** The target row in effect on `date` (latest effective_from on or before it). */
 export async function targetFor(supabase: SupabaseClient, date: string): Promise<Target | null> {
-  const { data } = await supabase
+  const res = await supabase
     .from("targets")
     .select("kcal, protein_g, effective_from")
     .lte("effective_from", date)
@@ -53,7 +54,7 @@ export async function targetFor(supabase: SupabaseClient, date: string): Promise
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return data ?? null;
+  return must(res, "target") ?? null;
 }
 
 export function isValidTimeZone(tz: string): boolean {

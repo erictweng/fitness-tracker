@@ -5,9 +5,11 @@ import { logDateFor, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { macroText, NOTES_MAX, parseEntry, totals, type Required } from "@/lib/domain/entries";
 import { deleteEntry, restoreEntry, updateEntry, type EntryResult } from "../entries/actions";
 import { Arrow } from "@/app/arrow";
+import { useDay } from "@/app/day-nav";
+import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { TabBar } from "@/app/tab-bar";
-import { AddSheet, type Picker } from "./add-sheet";
+import { AddSheet } from "./add-sheet";
 import { discardPending, retryPending, submitOrQueue, useOfflineQueue } from "@/lib/offline-queue";
 
 export type EntryRow = {
@@ -29,11 +31,9 @@ type Props = {
   userId: string;
   entries: EntryRow[];
   date: string;
-  isToday: boolean;
   timezone: string;
   dayEndHour: number;
   required: Required;
-  picker: Picker;
   /** Arrived from another screen's + button. */
   openAdd: boolean;
 };
@@ -42,13 +42,15 @@ const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch
 
 const OFFLINE_EDIT = "You're offline. Edits and deletes need a connection; new entries still save.";
 
-export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHour, required, picker, openAdd }: Props) {
+export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, required, openAdd }: Props) {
+  const picker = useFoodLibrary();
+  const { wanted, today } = useDay();
   const queue = useOfflineQueue(userId);
   const pendingHere = queue.filter((p) => p.preview.log_date === date);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<false | "pick" | "quick">(openAdd ? "pick" : false);
-  // "Today" is decided on the phone at entry time (spec: day rules).
-  const logDate = () => (isToday ? logDateFor(new Date(), timezone, dayEndHour) : date);
+  // "Today" is decided on the phone at entry time (spec: day rules). `wanted`: the day in the header, even while it loads.
+  const logDate = () => (wanted === today ? logDateFor(new Date(), timezone, dayEndHour) : wanted);
   const [editing, setEditing] = useState<EntryRow | null>(null);
   const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -132,7 +134,7 @@ export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHo
         </section>
       )}
       {tab === "foods" && visible.length === 0 && pendingHere.length === 0 && (
-        <p className="text-muted" data-testid="empty-day">Nothing logged yet. Tap + to add your first food.</p>
+        <p className="day-data text-muted" data-testid="empty-day">Nothing logged yet. Tap + to add your first food.</p>
       )}
       {tab === "foods" && (
         MEALS.map((m) => {
@@ -140,7 +142,7 @@ export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHo
           if (!rows.length) return null;
           const sum = totals(rows);
           return (
-            <section key={m} className="overflow-x-clip" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
+            <section key={m} className="day-data overflow-x-clip" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
               <div className="flex items-baseline justify-between gap-3 pb-1">
                 <h2 className="text-xl">{MEAL_LABEL[m]}</h2>
                 <p className="text-sm tabular-nums text-muted" data-testid="meal-total">{sum.kcal} kcal · protein {macroText(sum.protein, sum.missingProtein, sum.count)}</p>
@@ -166,7 +168,7 @@ export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHo
         })
       )}
 
-      <TabBar active={tab} date={isToday ? undefined : date} onAdd={() => setAdding("pick")} />
+      <TabBar active={tab} date={wanted === today ? undefined : wanted} onAdd={() => setAdding("pick")} />
 
       {adding === "pick" && (
         <AddSheet
