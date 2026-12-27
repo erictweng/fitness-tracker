@@ -88,6 +88,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} openAdd={sp.add === "1"} trend={trend} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} trend={trend} />
   );
 }

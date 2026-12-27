@@ -44,6 +44,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
           <NavigationLink
             key={r}
             href={`/history?range=${r}`}
+            scroll={false}
             className="choice"
             aria-current={r === range ? "page" : undefined}
           >

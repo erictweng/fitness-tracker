@@ -24,12 +24,11 @@ type Props = {
   latestKg: number | null;
   suggestion: { kcal: number; protein: number; fromKcal: number; fromProtein: number; burnSource: "formula" | "whoop" } | null;
   whoop: { connected: boolean; day: DayRow | null };
-  openAdd: boolean;
   /** Month heat map and averages; streams in after the rest. */
   trend: Promise<Trend | null>;
 };
 
-export function TodayView({ profile, date, today, target, entries, workouts, picker, latestKg, suggestion, whoop, openAdd, trend }: Props) {
+export function TodayView({ profile, date, today, target, entries, workouts, picker, latestKg, suggestion, whoop, trend }: Props) {
   const u = profile.weight_unit;
   const isToday = date === today;
 
@@ -63,7 +62,6 @@ export function TodayView({ profile, date, today, target, entries, workouts, pic
         dayEndHour={profile.day_end_hour}
         required={{ protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs }}
         picker={picker}
-        openAdd={openAdd}
       />
     </main>
   );

@@ -26,7 +26,11 @@ const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 export function Heatmap({ days }: { days: HeatDay[] }) {
   const last = days.length - 1;
   const [metric, setMetric] = useState<HeatMetric>("kcal");
-  const [selected, setSelected] = useState(last);
+  // Kept by date: when a new week starts while the page is open, the squares shift.
+  const [picked, setPicked] = useState(days[last].date);
+  const at = days.findIndex((d) => d.date === picked);
+  const selected = at < 0 ? last : at;
+  const setSelected = (i: number) => setPicked(days[i].date);
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
 
   const weeks: HeatDay[][] = [];

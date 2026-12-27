@@ -19,7 +19,7 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
 
   return (
     <>
-      <section className="flex flex-col gap-1">
+      <section id="saved-foods" className="flex scroll-mt-4 flex-col gap-1">
         <div className="flex items-center justify-between">
           <h2 className="text-xl">Saved foods</h2>
           <button type="button" className="text-btn -mr-3 text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
@@ -155,17 +155,19 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
       <ul className="flex flex-col gap-2" data-testid="meal-items">
         {items.map((it, idx) => (
           <li key={idx} className="flex items-center gap-2">
-            <span className="flex-1 truncate">
+            <span className="min-w-0 flex-1 truncate">
               {known.get(it.food_id)?.name ?? "?"}
               {known.get(it.food_id)?.archived_at && <span className="text-muted"> (archived)</span>}
             </span>
-            <input
-              className="input w-20"
-              inputMode="decimal"
-              aria-label={`Servings of ${known.get(it.food_id)?.name}`}
-              value={it.servings}
-              onChange={(e) => setItems(items.map((x, i) => (i === idx ? { ...x, servings: e.target.value } : x)))}
-            />
+            <span className="w-20 shrink-0">
+              <input
+                className="input"
+                inputMode="decimal"
+                aria-label={`Servings of ${known.get(it.food_id)?.name}`}
+                value={it.servings}
+                onChange={(e) => setItems(items.map((x, i) => (i === idx ? { ...x, servings: e.target.value } : x)))}
+              />
+            </span>
             <button type="button" className="icon-btn text-danger" aria-label="Remove" onClick={() => setItems(items.filter((_, i) => i !== idx))}>✕</button>
           </li>
         ))}

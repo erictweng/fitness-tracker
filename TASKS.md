@@ -94,3 +94,4 @@
 - [x] agent — Goal, Logging and setup dropdowns keep the saved choice on screen (they jumped back, and a second Save stored the old one)
 - [x] agent — Changing the protein rule clears the amount, so "1" per lb can't become 1 gram a day
 - [x] agent — Tapping a day that hasn't come yet in the month grid does nothing (it opened a day from the week before)
+- [x] agent — Review fixes: weight chart with equal weigh-ins, History left open into a new week, Back after closing the add sheet, range links keep your place, "Manage foods" keeps the day, food names in the meal editor

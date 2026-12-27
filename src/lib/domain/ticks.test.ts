@@ -14,6 +14,7 @@ describe("niceTicks", () => {
       expect(t[t.length - 1]).toBeGreaterThanOrEqual(b);
       expect(t.length).toBeGreaterThanOrEqual(2);
       expect(t.length).toBeLessThanOrEqual(4);
+      for (let i = 1; i < t.length; i++) expect(t[i]).toBeGreaterThan(t[i - 1]);
     }
   });
 });

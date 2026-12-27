@@ -24,15 +24,20 @@ type Props = {
   logDate: () => string;
   onClose: () => void;
   onQuickAdd: () => void;
+  /** Where saved foods are managed, or null when they are already on this screen. */
+  manageHref: string | null;
 };
+
+const MANAGE = "text-btn -ml-3 self-start text-sm text-muted";
 
 type View = { kind: "pick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: Picker["meals"][number] };
 
-export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuickAdd }: Props) {
+export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuickAdd, manageHref }: Props) {
   const [view, setView] = useState<View>({ kind: "pick" });
   const [q, setQ] = useState("");
   const sheet = useRef<SheetHandle>(null);
   const done = () => sheet.current?.close();
+  const toSaved = useRef(false);
   // Recents already show at the top, so the full list only repeats them while searching.
   const results = useMemo(() => {
     const recent = new Set(q ? [] : picker.recents.map((f) => f.id));
@@ -40,7 +45,7 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
   }, [picker, q]);
 
   return (
-    <Sheet ref={sheet} title="Add food" onClose={onClose} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
+    <Sheet ref={sheet} title="Add food" onClose={() => { onClose(); if (toSaved.current) document.getElementById("saved-foods")?.scrollIntoView(); }} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
         {view.kind === "pick" && (
           <>
             <input
@@ -80,7 +85,11 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
                 </li>
               )}
             </List>}
-            <Link href="/foods" className="text-btn -ml-3 self-start text-sm text-muted">Manage foods & meals <Arrow /></Link>
+            {manageHref ? (
+              <Link href={manageHref} className={MANAGE}>Manage foods & meals <Arrow /></Link>
+            ) : (
+              <button type="button" className={MANAGE} onClick={() => { toSaved.current = true; done(); }}>Manage foods & meals <Arrow /></button>
+            )}
           </>
         )}
 

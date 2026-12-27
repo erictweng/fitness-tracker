@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logDateFor, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { macroText, NOTES_MAX, parseEntry, totals, type Required } from "@/lib/domain/entries";
@@ -34,18 +35,18 @@ type Props = {
   dayEndHour: number;
   required: Required;
   picker: Picker;
-  /** Arrived from another screen's + button. */
-  openAdd: boolean;
 };
 
 const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 const OFFLINE_EDIT = "You're offline. Edits and deletes need a connection; new entries still save.";
 
-export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHour, required, picker, openAdd }: Props) {
+export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHour, required, picker }: Props) {
   const queue = useOfflineQueue(userId);
   const pendingHere = queue.filter((p) => p.preview.log_date === date);
   const [notice, setNotice] = useState<string | null>(null);
+  // Another screen's + button opens this one with ?add=1. Read from the address itself, so Back doesn't reopen the sheet.
+  const openAdd = useSearchParams().get("add") === "1";
   const [adding, setAdding] = useState<false | "pick" | "quick">(openAdd ? "pick" : false);
   // "Today" is decided on the phone at entry time (spec: day rules).
   const logDate = () => (isToday ? logDateFor(new Date(), timezone, dayEndHour) : date);
@@ -176,6 +177,7 @@ export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHo
           logDate={logDate}
           onClose={() => setAdding(false)}
           onQuickAdd={() => setAdding("quick")}
+          manageHref={tab === "foods" ? null : isToday ? "/foods" : `/foods?date=${date}`}
         />
       )}
       {adding === "quick" && (

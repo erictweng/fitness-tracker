@@ -42,7 +42,6 @@ export default async function FoodsPage({ searchParams }: PageProps<"/foods">) {
         dayEndHour={profile.day_end_hour}
         required={required}
         picker={picker}
-        openAdd={false}
       />
       <FoodsManager foods={all} meals={picker.meals} required={required} />
     </main>

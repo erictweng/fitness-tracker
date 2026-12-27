@@ -344,3 +344,57 @@ test("saved settings stay on screen, so saving again keeps them", async ({ brows
   }
   await ctx.close();
 });
+
+test("equal weigh-ins, meal names, Back after adding, ranges and managing foods from a past day", async ({ browser }) => {
+  const uid = await userId(U);
+  const past = addDays(today(), -3);
+  await admin.from("weigh_ins").delete().eq("user_id", uid);
+  expect((await admin.from("weigh_ins").insert([0, -1].map((d) => ({ id: crypto.randomUUID(), user_id: uid, log_date: addDays(today(), d), weight_kg: 80 })))).error).toBeNull();
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await signIn(page, U);
+
+  // The same weight twice still draws a chart with a scale.
+  await page.goto("/weight");
+  await expect(page.locator("figure svg circle").first()).toBeVisible();
+  expect(await page.locator("figure svg").first().evaluate((s) => s.outerHTML.includes("NaN"))).toBe(false);
+
+  // Changing the range keeps your place on History.
+  await page.goto("/history");
+  await page.getByRole("link", { name: "30 days" }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await page.getByRole("link", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/range=30$/);
+  await expect(page.getByRole("link", { name: "30 days" })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
+
+  // + from History, close it, look at Weight, go Back: the sheet stays closed.
+  await page.getByTestId("add-food").click();
+  await expect(page.getByRole("dialog", { name: "Add food" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByTestId("weight-line").click();
+  await expect(page).toHaveURL(/\/weight$/);
+  await page.goBack();
+  await expect(page.getByTestId("day-title")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Managing foods stays on the day you were on.
+  await page.goto(`/foods?date=${past}`);
+  await page.getByTestId("add-food").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Manage foods" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Saved foods" })).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`date=${past}$`));
+  await page.goto(`/?date=${past}`);
+  await page.getByTestId("add-food").click();
+  await page.getByRole("dialog").getByRole("link", { name: "Manage foods" }).click();
+  await expect(page).toHaveURL(new RegExp(`/foods\\?date=${past}$`));
+
+  // The meal editor shows each food's name beside its servings.
+  await page.getByRole("button", { name: "+ New meal" }).click();
+  await page.getByLabel("Add a food to this meal").selectOption({ label: "Oats" });
+  expect((await page.getByTestId("meal-items").getByText("Oats").boundingBox())!.width).toBeGreaterThan(100);
+  await ctx.close();
+});
