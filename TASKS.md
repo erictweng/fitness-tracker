@@ -72,3 +72,8 @@
 - [ ] Eric — run `supabase/migrations/0007_m5_whoop.sql` in the hosted SQL Editor, merge the PR, connect WHOOP in Settings
 - [ ] Eric + agent — after a week: compare the app's burned numbers with the WHOOP app's Calories
 
+## History heat map (2026-12-26, branch `history-heatmap`)
+- [x] agent — 13-week grid on History: calories, protein, workouts; tap a day for numbers and a link to it
+- [x] agent — History food query pages past Supabase's 1,000-row limit
+- [x] agent — Unit tests + e2e (levels, gaps, deleted rows, 1,200 entries, isolation, keyboard, 320 px)
+- [ ] Eric — review, then say push

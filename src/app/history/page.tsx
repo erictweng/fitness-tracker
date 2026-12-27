@@ -5,9 +5,12 @@ import { requireUser } from "@/lib/session";
 import { todayFor } from "@/lib/profile";
 import { addDays } from "@/lib/domain/day";
 import { averages, historyDays } from "@/lib/domain/history";
+import { heatmapDays, heatmapStart } from "@/lib/domain/heatmap";
+import { loadDayEntries, loadWorkoutMinutes } from "@/lib/history-data";
 import { toDisplayWeight } from "@/lib/domain/units";
 import { loadWeighIns } from "@/lib/suggest";
 import { BarChart, WeightChart } from "./charts";
+import { Heatmap } from "./heatmap";
 
 export default async function HistoryPage({ searchParams }: PageProps<"/history">) {
   await connection();
@@ -18,24 +21,16 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
   const today = todayFor(profile);
   const from = addDays(today, -(range - 1));
 
-  const [{ data: entries }, { data: targets }, weighIns] = await Promise.all([
-    supabase
-      .from("entries")
-      .select("log_date, kcal, protein_g")
-      .is("deleted_at", null)
-      .gte("log_date", from)
-      .lte("log_date", today)
-      .limit(5000),
+  const heatFrom = heatmapStart(today); // always further back than the 30-day range
+
+  const [entries, workouts, { data: targets }, weighIns] = await Promise.all([
+    loadDayEntries(supabase, heatFrom, today),
+    loadWorkoutMinutes(supabase, heatFrom, today),
     supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", today).order("effective_from"),
     loadWeighIns(supabase, addDays(from, -6), today),
   ]);
-  const days = historyDays({
-    from,
-    to: today,
-    entries: (entries ?? []).map((e) => ({ log_date: e.log_date, kcal: Number(e.kcal), protein_g: e.protein_g === null ? null : Number(e.protein_g) })),
-    targets: targets ?? [],
-    weighIns,
-  });
+  const days = historyDays({ from, to: today, entries, targets: targets ?? [], weighIns });
+  const heat = heatmapDays({ from: heatFrom, to: today, entries, targets: targets ?? [], workouts });
   const avg = averages(days, today);
   const u = profile.weight_unit;
   const pastDays = range - 1;
@@ -46,6 +41,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
         <h1 className="text-2xl font-bold">History</h1>
         <NavigationLink className="btn btn-ghost" href="/">Done</NavigationLink>
       </header>
+      <Heatmap days={heat} />
       <nav className="grid grid-cols-2 gap-2" aria-label="Range">
         {[7, 30].map((r) => (
           <NavigationLink

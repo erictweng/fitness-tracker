@@ -19,6 +19,7 @@ protein against your own targets (cut / maintain / bulk). Every log is private.
   back online (client-generated ids, so retries never duplicate). Edits and deletes need a connection.
 - **Weight:** one weigh-in per day, 7-day average, trend chart, weekly target suggestion you accept or dismiss.
 - **History:** 7 / 30-day calories and protein vs target, weight with 7-day average.
+  13-week heat map of calories, protein or workouts; tap a day for its numbers.
   Averages skip days you didn't log and today.
 - **Your data:** export everything as a zip of CSVs; delete your account (removes every row now).
 - **Admin:** invite / revoke by email, see the user list, remove a user. No access to anyone's logs.
