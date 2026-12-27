@@ -16,6 +16,10 @@ type ProfileView = {
   activity_level: string | null; sex: string | null; birth_date: string | null; height_cm: number | null;
 };
 
+function Outcome({ state }: { state: SettingsState }) {
+  return state?.message ? <p role="status" className={`text-sm ${state.ok ? "text-accent" : "text-warn"}`}>{state.message}</p> : null;
+}
+
 export function TargetsForm({ current, suggestion }: { current: { kcal: number; protein_g: number } | null; suggestion: Suggestion | null }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(attemptForm(saveTargets), null);
   const [kcal, setKcal] = useState(String(current?.kcal ?? suggestion?.kcal ?? ""));
@@ -45,7 +49,7 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
           {state?.errors?.protein_g && <span className="text-warn">{state.errors.protein_g}</span>}
         </label>
       </div>
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       <button className="btn" type="submit" disabled={pending}>Save targets <Arrow /></button>
     </form>
   );
@@ -124,7 +128,7 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
         </div>
         {err("height")}
       </div>
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       {state?.ok && <NavigationLink className="text-btn -ml-3 self-start text-accent" href="/settings/targets">Check daily targets <Arrow /></NavigationLink>}
       <button className="btn" type="submit" disabled={pending}>Save goal <Arrow /></button>
     </form>
@@ -154,7 +158,7 @@ export function LoggingForm({ profile }: { profile: ProfileView }) {
         <label className="check text-base"><input type="checkbox" name="require_carbs" defaultChecked={profile.require_carbs} /> Carbs</label>
       </fieldset>
       {state?.errors && <p role="alert" className="text-sm text-warn">{Object.values(state.errors)[0]}</p>}
-      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <Outcome state={state} />
       <button className="btn" type="submit" disabled={pending}>Save logging <Arrow /></button>
     </form>
   );

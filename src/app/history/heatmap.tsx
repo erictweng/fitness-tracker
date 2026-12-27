@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Arrow } from "@/app/arrow";
 import { NavigationLink } from "@/app/navigation-link";
+import { shortDate, shortMonth, WEEKDAYS } from "@/lib/domain/day";
 import { heatLevel, heatText, type HeatDay, type HeatLevel, type HeatMetric } from "@/lib/domain/heatmap";
 import { heatFill, OverDot } from "./heat-square";
 
@@ -16,11 +17,7 @@ const LEGEND: Record<HeatMetric, [string, string]> = {
   protein: ["Low", "Target hit"],
   workouts: ["Short", "60+ min"],
 };
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LEVELS: HeatLevel[] = [1, 2, 3, 4];
-
-const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 
 /** `days` starts on a Sunday and ends today. Columns are weeks, rows are weekdays. */
 export function Heatmap({ days }: { days: HeatDay[] }) {
@@ -35,7 +32,7 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
 
   const weeks: HeatDay[][] = [];
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
-  const label = (i: number) => `${WEEKDAYS[i % 7]}, ${month(days[i].date)} ${Number(days[i].date.slice(8))}`;
+  const label = (i: number) => `${WEEKDAYS[i % 7]}, ${shortDate(days[i].date)}`;
 
   function onKeyDown(e: KeyboardEvent, i: number) {
     const move = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
@@ -82,8 +79,8 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
               <div key={week[0].date} className="flex min-w-0 flex-1 flex-col gap-[3px]">
                 <span className="h-[13px] overflow-visible whitespace-nowrap text-[11px] leading-[13px] text-muted" aria-hidden>
                   {/* Skip the first column's label when the next column starts a new month, so they don't collide. */}
-                  {(c === 0 ? !weeks[1] || month(weeks[1][0].date) === month(week[0].date) : month(week[0].date) !== month(weeks[c - 1][0].date))
-                    ? month(week[0].date)
+                  {(c === 0 ? !weeks[1] || shortMonth(weeks[1][0].date) === shortMonth(week[0].date) : shortMonth(week[0].date) !== shortMonth(weeks[c - 1][0].date))
+                    ? shortMonth(week[0].date)
                     : ""}
                 </span>
                 {week.map((d, r) => {

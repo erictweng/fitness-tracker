@@ -3,9 +3,9 @@ import { PageHeader } from "@/app/page-header";
 import { TabBar } from "@/app/tab-bar";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { must } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { todayFor } from "@/lib/profile";
+import { targetsUpTo, todayFor } from "@/lib/profile";
+import { one } from "@/lib/search-params";
 import { addDays } from "@/lib/domain/day";
 import { historyDays } from "@/lib/domain/history";
 import { heatmapDays, heatmapStart } from "@/lib/domain/heatmap";
@@ -20,21 +20,20 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
   const { supabase, profile } = await requireUser();
   if (!profile.onboarded_at) redirect("/onboarding");
   const sp = await searchParams;
-  const range = (Array.isArray(sp.range) ? sp.range[0] : sp.range) === "30" ? 30 : 7;
+  const range = one(sp.range) === "30" ? 30 : 7;
   const today = todayFor(profile);
   const from = addDays(today, -(range - 1));
 
   const heatFrom = heatmapStart(today); // always further back than the 30-day range
 
-  const [entries, workouts, targetRows, weighIns] = await Promise.all([
+  const [entries, workouts, targets, weighIns] = await Promise.all([
     loadDayEntries(supabase, heatFrom, today),
     loadWorkoutMinutes(supabase, heatFrom, today),
-    supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", today).order("effective_from").order("created_at"),
+    targetsUpTo(supabase, today),
     loadWeighIns(supabase, addDays(from, -6), today),
   ]);
-  const targets = must(targetRows, "targets");
-  const days = historyDays({ from, to: today, entries, targets: targets ?? [], weighIns });
-  const heat = heatmapDays({ from: heatFrom, to: today, entries, targets: targets ?? [], workouts });
+  const days = historyDays({ from, to: today, entries, targets, weighIns });
+  const heat = heatmapDays({ from: heatFrom, to: today, entries, targets, workouts });
   const u = profile.weight_unit;
 
   return (

@@ -3,9 +3,10 @@
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
 import { attempt } from "@/app/attempt";
+import { Field, TextField } from "@/app/field";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { UndoToast, useUndoDelete } from "@/app/undo";
-import { parseWorkout, burned } from "@/lib/domain/workouts";
+import { burned, parseWorkout, WORKOUT_TYPE_MAX } from "@/lib/domain/workouts";
 import { NOTES_MAX } from "@/lib/domain/entries";
 import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions";
 
@@ -87,27 +88,17 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
     });
   }
 
-  const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">{label}</span>
-      <input name={name} className="input" aria-invalid={!!errors[name]} {...props} />
-      {errors[name] && <span className="text-sm text-warn">{errors[name]}</span>}
-    </label>
-  );
-
   return (
     <Sheet ref={sheet} title={initial ? "Edit workout" : "Add workout"} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={onSubmit}>
-        {field("type", "Type", { defaultValue: initial?.type ?? "", placeholder: "Push day, 5k run…", maxLength: 60, "data-autofocus": initial ? undefined : "" } as React.InputHTMLAttributes<HTMLInputElement>)}
+        <TextField name="type" label="Type" defaultValue={initial?.type ?? ""} error={errors.type} placeholder="Push day, 5k run…" maxLength={WORKOUT_TYPE_MAX} inputMode="text" autoComplete="on" data-autofocus={initial ? undefined : ""} />
         <div className="grid grid-cols-2 items-end gap-x-8 gap-y-3">
-          {field("minutes", "Minutes", { defaultValue: initial?.minutes ?? "", inputMode: "numeric" })}
-          {field("kcal", "Calories burned (optional)", { defaultValue: initial?.kcal ?? "", inputMode: "numeric" })}
+          <TextField name="minutes" label="Minutes" defaultValue={initial?.minutes ?? ""} error={errors.minutes} inputMode="numeric" />
+          <TextField name="kcal" label="Calories burned (optional)" defaultValue={initial?.kcal ?? ""} error={errors.kcal} inputMode="numeric" />
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Notes (optional)</span>
+        <Field label="Notes (optional)" error={errors.notes}>
           <textarea name="notes" className="input min-h-16" maxLength={NOTES_MAX} defaultValue={initial?.notes ?? ""} />
-          {errors.notes && <span className="text-sm text-warn">{errors.notes}</span>}
-        </label>
+        </Field>
         {message && <p role="alert" className="text-sm text-warn">{message}</p>}
         <div className="flex gap-2">
           {onDelete && <button type="button" className="btn btn-ghost text-danger" onClick={onDelete}>Delete</button>}

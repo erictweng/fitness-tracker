@@ -16,8 +16,9 @@ How the app looks and behaves, so new screens match. Values live in `src/app/glo
 | `.btn-solid` | Filled. Only signing in, granting access and deleting for good |
 | `.choice` | Switching a view. The current one is underlined, never bold |
 | `.input` | A field: one line to write on, label above |
+| `Field`, `TextField`, `MacroFields`, `MealSelect` | A label, its field and its problem underneath (`field.tsx`) |
 | `Sheet` | Adding or editing. Bottom sheet on a phone, centered dialog on a desktop |
-| `.toast` | Undo after a delete |
+| `UndoToast`, `useUndoDelete` | Undo after a delete. The row comes back if the delete fails (`undo.tsx`) |
 
 ## Phone and desktop
 One set of screens. Below 64rem (1024px) nothing changes from the phone design; from there up:
@@ -34,5 +35,6 @@ One set of screens. Below 64rem (1024px) nothing changes from the phone design; 
 - Touch targets are 44px. Text contrast is at least 4.5:1 in both modes.
 - Hover changes color or adds an underline (160ms) and only with a mouse. Nothing moves on hover, loading or selection.
 - Nothing is reachable only by hover, swipe or drag.
+- A save that fails says so beside what was typed and keeps it. Wrap every save in `attempt` or `attemptForm`; a bare server action with no signal replaces the whole screen.
 - Motion is 160–250ms and stops when the device asks for reduced motion.
 - Tailwind classes can't override the plain classes in `globals.css` (they sit in a lower layer). To hide a `.btn` or `.text-btn` at one size, wrap it.

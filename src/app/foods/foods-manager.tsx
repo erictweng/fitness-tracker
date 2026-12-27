@@ -3,18 +3,18 @@
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
 import { attempt } from "@/app/attempt";
+import { Field, MacroFields, TextField } from "@/app/field";
 import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { foodSummary, type Food } from "@/lib/domain/foods";
 import type { Required } from "@/lib/domain/entries";
+import type { MealWithItems } from "@/lib/foods-data";
 import { deleteMeal, saveFood, saveMeal, setFoodArchived, type FoodResult } from "./actions";
-
-type Meal = { id: string; name: string; items: { id: string; servings: number; food: Food }[] };
 
 export function FoodsManager({ required }: { required: Required }) {
   const { all: foods, meals } = useFoodLibrary();
   const [editingFood, setEditingFood] = useState<Food | "new" | null>(null);
-  const [editingMeal, setEditingMeal] = useState<Meal | "new" | null>(null);
+  const [editingMeal, setEditingMeal] = useState<MealWithItems | "new" | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -95,8 +95,6 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const v = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
-  const opt = (k: keyof Required) => (required[k] ? "" : " (optional)");
 
   return (
     <Sheet ref={sheet} title={food ? "Edit food" : "New food"} onClose={onClose}>
@@ -113,17 +111,14 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
           });
         }}
       >
-        <F name="name" label="Name" def={food?.name ?? ""} err={errors.name} text />
+        <TextField name="name" label="Name" defaultValue={food?.name ?? ""} error={errors.name} inputMode="text" />
         <div className="grid grid-cols-2 gap-2">
-          <F name="serving_label" label="Serving (e.g. 1 cup)" def={food?.serving_label ?? "1 serving"} err={errors.serving_label} text />
-          <F name="serving_g" label="Serving weight g (optional)" def={v(food?.serving_g)} err={errors.serving_g} />
+          <TextField name="serving_label" label="Serving (e.g. 1 cup)" defaultValue={food?.serving_label ?? "1 serving"} error={errors.serving_label} inputMode="text" />
+          <TextField name="serving_g" label="Serving weight g (optional)" defaultValue={food?.serving_g ?? ""} error={errors.serving_g} />
         </div>
         <p className="text-xs text-muted">Numbers below are per serving. Add a serving weight to log by grams.</p>
         <div className="grid grid-cols-2 gap-2">
-          <F name="kcal" label="Calories" def={v(food?.kcal)} err={errors.kcal} />
-          <F name="protein_g" label={`Protein g${opt("protein")}`} def={v(food?.protein_g)} err={errors.protein_g} />
-          <F name="fat_g" label={`Fat g${opt("fat")}`} def={v(food?.fat_g)} err={errors.fat_g} />
-          <F name="carbs_g" label={`Carbs g${opt("carbs")}`} def={v(food?.carbs_g)} err={errors.carbs_g} />
+          <MacroFields values={food} required={required} errors={errors} />
         </div>
         {food && <p className="text-xs text-muted">Changes apply to future logs only. Past entries keep their numbers.</p>}
         {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
@@ -133,17 +128,7 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
   );
 }
 
-function F({ name, label, def, err, text }: { name: string; label: string; def: string; err?: string; text?: boolean }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">{label}</span>
-      <input name={name} className="input" defaultValue={def} inputMode={text ? "text" : "decimal"} autoComplete="off" aria-invalid={!!err} />
-      {err && <span className="text-sm text-warn">{err}</span>}
-    </label>
-  );
-}
-
-function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; onClose: () => void }) {
+function MealForm({ meal, foods, onClose }: { meal: MealWithItems | null; foods: Food[]; onClose: () => void }) {
   const [name, setName] = useState(meal?.name ?? "");
   const [items, setItems] = useState<{ food_id: string; servings: string }[]>(
     meal?.items.map((i) => ({ food_id: i.food.id, servings: String(i.servings) })) ?? [],
@@ -162,11 +147,9 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
 
   return (
     <Sheet ref={sheet} title={meal ? "Edit meal" : "New meal"} onClose={onClose}>
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted">Meal name</span>
+      <Field label="Meal name" error={errors.name}>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" />
-        {errors.name && <span className="text-sm text-warn">{errors.name}</span>}
-      </label>
+      </Field>
       <ul className="flex flex-col gap-2" data-testid="meal-items">
         {items.map((it, idx) => (
           <li key={idx} className="flex items-center gap-2">

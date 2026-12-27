@@ -1,11 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { EntryRow } from "@/app/today/day-log";
 import { must } from "./db";
+import type { EntryRow } from "./domain/entries";
 import type { DayEntry } from "./domain/history";
 import { heatmapDays, type HeatDay, type WorkoutRow } from "./domain/heatmap";
 import { averageOver, type Average } from "./domain/averages";
 import { addDays, monthOf } from "./domain/day";
+import { targetsUpTo } from "./profile";
 
 const PAGE = 1000;
 const num = (v: unknown) => (v === null ? null : Number(v));
@@ -67,12 +68,7 @@ export async function loadTrend(supabase: SupabaseClient, date: string, today: s
   const end = date === today ? addDays(today, -1) : date;
   const back = addDays(end, -29);
   try {
-    const [entries, { data, error }] = await Promise.all([
-      loadDayEntries(supabase, back < first ? back : first, to),
-      supabase.from("targets").select("effective_from, kcal, protein_g").lte("effective_from", to).order("effective_from").order("created_at"),
-    ]);
-    if (error) throw new Error(`trend targets: ${error.code}`);
-    const targets = data ?? [];
+    const [entries, targets] = await Promise.all([loadDayEntries(supabase, back < first ? back : first, to), targetsUpTo(supabase, to)]);
     return {
       month: heatmapDays({ from: first, to, entries, targets, workouts: [] }),
       averages: { 7: averageOver({ to: end, span: 7, entries, targets }), 30: averageOver({ to: end, span: 30, entries, targets }) },

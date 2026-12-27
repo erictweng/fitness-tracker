@@ -3,16 +3,16 @@
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
 import { attempt } from "@/app/attempt";
+import { Field } from "@/app/field";
 import { UndoToast, useUndo } from "@/app/undo";
+import { shortDate, weekday, WEEKDAYS } from "@/lib/domain/day";
 import { toDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import type { WeighIn } from "@/lib/domain/weight";
 import { WeightChart, type WeightPoint } from "../history/charts";
 import { deleteWeighIn, restoreWeighIn, saveWeighIn } from "./actions";
 
-const fmtDay = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-};
+/** "Sat, Dec 26" */
+const fmtDay = (iso: string) => `${WEEKDAYS[weekday(iso)].slice(0, 3)}, ${shortDate(iso)}`;
 
 export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; today: string; points: WeightPoint[]; recent: WeighIn[] }) {
   const show = (kg: number) => toDisplayWeight(kg, unit).toFixed(1);
@@ -72,33 +72,29 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
           <section className="grid grid-cols-2 gap-8">
             <div>
               <p className="text-sm text-muted">Latest</p>
-              <p className="font-serif text-4xl tabular-nums" data-testid="latest-weight">{last ? `${show(last.weight_kg)}` : "—"}</p>
+              <p className="font-serif text-4xl tabular-nums" data-testid="latest-weight">{last ? show(last.weight_kg) : "—"}</p>
               <p className="text-xs text-muted">{last ? `${unit} · ${fmtDay(last.log_date)}` : unit}</p>
-        </div>
-        <div>
-          <p className="text-sm text-muted">7-day average</p>
-          <p className="font-serif text-4xl tabular-nums" data-testid="avg-weight">{latestAvg === null ? "—" : show(latestAvg)}</p>
-          <p className="text-xs text-muted">{latestAvg === null ? "Need 3 weigh-ins this week" : unit}</p>
-        </div>
-      </section>
+            </div>
+            <div>
+              <p className="text-sm text-muted">7-day average</p>
+              <p className="font-serif text-4xl tabular-nums" data-testid="avg-weight">{latestAvg === null ? "—" : show(latestAvg)}</p>
+              <p className="text-xs text-muted">{latestAvg === null ? "Need 3 weigh-ins this week" : unit}</p>
+            </div>
+          </section>
 
-      <form className="flex flex-col gap-3" onSubmit={save}>
-        <div className="grid grid-cols-2 gap-8">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted">Weight ({unit})</span>
-            <input className="input" inputMode="decimal" aria-label="Weight" value={value} onChange={(e) => setValue(e.target.value)} required />
-            {errors.weight && <span className="text-sm text-warn">{errors.weight}</span>}
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted">Day</span>
-            <input className="input" type="date" aria-label="Day" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
-            {errors.log_date && <span className="text-sm text-warn">{errors.log_date}</span>}
-          </label>
-        </div>
-        <button className="btn" type="submit" disabled={pending}>Save weigh-in <Arrow /></button>
-      </form>
+          <form className="flex flex-col gap-3" onSubmit={save}>
+            <div className="grid grid-cols-2 gap-8">
+              <Field label={`Weight (${unit})`} error={errors.weight}>
+                <input className="input" inputMode="decimal" aria-label="Weight" value={value} onChange={(e) => setValue(e.target.value)} required />
+              </Field>
+              <Field label="Day" error={errors.log_date}>
+                <input className="input" type="date" aria-label="Day" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+              </Field>
+            </div>
+            <button className="btn" type="submit" disabled={pending}>Save weigh-in <Arrow /></button>
+          </form>
 
-      <WeightChart days={points} toUnit={(kg) => toDisplayWeight(kg, unit)} unit={unit} testId="weight-chart" empty="Log a few weigh-ins to see your trend." />
+          <WeightChart days={points} toUnit={(kg) => toDisplayWeight(kg, unit)} unit={unit} testId="weight-chart" empty="Log a few weigh-ins to see your trend." />
         </div>
 
         <section className="flex flex-col gap-2 lg:-mt-1">

@@ -4,13 +4,12 @@ import Link from "next/link";
 import { Arrow } from "./arrow";
 import { useDay } from "./day-nav";
 import { DayPicker } from "./day-picker";
-import { addDays } from "@/lib/domain/day";
+import { addDays, weekday, WEEKDAYS } from "@/lib/domain/day";
 
 function dayName(iso: string, today: string) {
   if (iso === today) return "Today";
   if (iso === addDays(today, -1)) return "Yesterday";
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  return WEEKDAYS[weekday(iso)];
 }
 
 /** ← December 26th, 2026 →, centered. Calendar and Food share it. Both neighbours are loaded ahead, so a tap is instant. */

@@ -3,13 +3,12 @@
 import { use, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useDay } from "@/app/day-nav";
 import { heatFill, OverDot } from "@/app/history/heat-square";
-import { addDays, longDate, monthOf } from "@/lib/domain/day";
-import { heatLevel, heatText, weekday } from "@/lib/domain/heatmap";
+import { addDays, longDate, monthOf, weekday, WEEKDAYS } from "@/lib/domain/day";
+import { heatLevel, heatText } from "@/lib/domain/heatmap";
 import type { Trend } from "@/lib/history-data";
 
 const GRID = "grid grid-cols-7 gap-1 lg:gap-x-1.5";
 const CELL = "day-cell flex h-5 items-center justify-center rounded-[2px]";
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Calendar cells for the month: null pads the first week so columns are weekdays, Sunday first. */
 function cellsOf(date: string): (string | null)[] {
@@ -21,7 +20,7 @@ function cellsOf(date: string): (string | null)[] {
 
 /** Desktop only: a phone's grid is too small to letter. */
 function Weekdays() {
-  return WEEKDAYS.map((w) => <span key={w} className="hidden text-xs text-muted lg:block" aria-hidden>{w}</span>);
+  return WEEKDAYS.map((w) => <span key={w} className="hidden text-xs text-muted lg:block" aria-hidden>{w.slice(0, 3)}</span>);
 }
 
 /** Same height as the real thing, so nothing jumps when it arrives. */
@@ -74,8 +73,8 @@ export function MonthGrid({ date, trend, onRead, onOpen }: { date: string; trend
     const r = plot.current!.getBoundingClientRect();
     return e.pointerType === "mouse" && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
   }
-  function release(go: boolean) {
-    if (go && held) open(held);
+  function release(commit: boolean) {
+    if (commit && held) open(held);
     setHeld(null);
     onRead(null);
   }

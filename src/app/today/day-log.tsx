@@ -1,32 +1,19 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { logDateFor, mealFor, MEALS, type Meal } from "@/lib/domain/day";
-import { macroText, NOTES_MAX, parseEntry, totals, type Required } from "@/lib/domain/entries";
-import { deleteEntry, restoreEntry, updateEntry, type EntryResult } from "../entries/actions";
-import { Arrow } from "@/app/arrow";
+import { useEffect, useState } from "react";
+import { logDateFor, MEAL_LABEL, mealFor, MEALS, type Meal } from "@/lib/domain/day";
+import { macroText, totals, type EntryRow, type Required } from "@/lib/domain/entries";
+import { deleteEntry, restoreEntry, updateEntry } from "../entries/actions";
 import { attempt } from "@/app/attempt";
 import { useDay } from "@/app/day-nav";
 import { useFoodLibrary } from "@/app/food-library";
-import { Sheet, type SheetHandle } from "@/app/sheet";
 import { TabBar } from "@/app/tab-bar";
 import { UndoToast, useUndoDelete } from "@/app/undo";
 import { AddSheet } from "./add-sheet";
+import { EntrySheet } from "./entry-sheet";
+import { SwipeRow } from "./swipe-row";
 import { discardPending, retryPending, submitOrQueue, useOfflineQueue } from "@/lib/offline-queue";
-
-export type EntryRow = {
-  id: string;
-  name: string;
-  meal: Meal;
-  kcal: number;
-  protein_g: number | null;
-  fat_g: number | null;
-  carbs_g: number | null;
-  source: "app" | "claude";
-  log_date: string;
-  notes: string | null;
-};
 
 type Props = {
   /** Food lists the day's meals. Calendar only adds food and shows what is waiting to sync. */
@@ -38,8 +25,6 @@ type Props = {
   dayEndHour: number;
   required: Required;
 };
-
-const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 const OFFLINE_EDIT = "You're offline. Edits and deletes need a connection; new entries still save.";
 
@@ -185,143 +170,5 @@ export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, requi
 
       {undo && <UndoToast onUndo={undoRemove}>Deleted {undo.name || `${undo.kcal} kcal`}</UndoToast>}
     </>
-  );
-}
-
-function SwipeRow({ children, onSwipeLeft }: { children: React.ReactNode; onSwipeLeft: () => void }) {
-  const startX = useRef<number | null>(null);
-  const [drag, setDrag] = useState<{ active: boolean; dx: number }>({ active: false, dx: 0 });
-  const end = (commit: boolean) => {
-    if (commit && drag.dx < -90) onSwipeLeft();
-    startX.current = null;
-    setDrag({ active: false, dx: 0 });
-  };
-  return (
-    <li
-      className="touch-pan-y"
-      style={{ transform: `translateX(${Math.min(0, drag.dx)}px)`, transition: drag.active ? "none" : "transform 150ms" }}
-      onPointerDown={(e) => {
-        if (e.pointerType === "mouse") return;
-        startX.current = e.clientX;
-        setDrag({ active: true, dx: 0 });
-      }}
-      onPointerMove={(e) => { if (startX.current !== null) setDrag({ active: true, dx: e.clientX - startX.current }); }}
-      onPointerUp={() => end(true)}
-      onPointerCancel={() => end(false)}
-    >
-      {children}
-    </li>
-  );
-}
-
-type SheetProps = {
-  title: string;
-  required: Required;
-  initial: EntryRow | null;
-  defaultMeal: Meal;
-  onClose: () => void;
-  submit: (fd: FormData) => Promise<EntryResult>;
-  prepare: (fd: FormData) => void;
-  onDelete?: () => void;
-  allowSaveAsFood?: boolean;
-};
-
-function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, prepare, onDelete, allowSaveAsFood }: SheetProps) {
-  const sheet = useRef<SheetHandle>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [warning, setWarning] = useState<string | null>(null);
-  const [confirmBig, setConfirmBig] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const ackWarning = useRef(false);
-  const idRef = useRef<string | null>(null);
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const local = parseEntry(fd, required);
-    if (!local.ok) { setErrors(local.errors); return; }
-    setErrors({});
-    if (local.warnings.length && !ackWarning.current) {
-      setWarning(local.warnings[0]);
-      ackWarning.current = true;
-      return;
-    }
-    if (local.needsConfirm && !confirmBig) { setConfirmBig(true); return; }
-    if (confirmBig) fd.set("confirm", "1");
-    prepare(fd);
-    // Keep the same id across retries/double taps so the server stores one entry.
-    if (!initial) {
-      if (idRef.current) fd.set("id", idRef.current);
-      else idRef.current = String(fd.get("id"));
-    }
-    start(async () => {
-      const r = await submit(fd);
-      if (r.ok) sheet.current?.close();
-      else if (r.needsConfirm) setConfirmBig(true);
-      else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
-    });
-  }
-
-  const v = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
-  const label = (k: "protein" | "fat" | "carbs", text: string) => `${text}${required[k] ? "" : " (optional)"}`;
-
-  return (
-    <Sheet ref={sheet} title={title} onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={onSubmit}
-        onChange={() => { ackWarning.current = false; setWarning(null); setConfirmBig(false); }}
-      >
-        <Input name="name" label="Name (optional)" defaultValue={initial?.name ?? ""} error={errors.name} inputMode="text" />
-        <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-          <Input name="kcal" label="Calories" defaultValue={v(initial?.kcal)} error={errors.kcal} data-autofocus={initial ? undefined : ""} />
-          <Input name="protein_g" label={label("protein", "Protein g")} defaultValue={v(initial?.protein_g)} error={errors.protein_g} />
-          <Input name="fat_g" label={label("fat", "Fat g")} defaultValue={v(initial?.fat_g)} error={errors.fat_g} />
-          <Input name="carbs_g" label={label("carbs", "Carbs g")} defaultValue={v(initial?.carbs_g)} error={errors.carbs_g} />
-        </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Notes (optional)</span>
-          <textarea
-            name="notes"
-            className="input min-h-16"
-            maxLength={NOTES_MAX}
-            defaultValue={initial?.notes ?? ""}
-            placeholder="Portion, guesses, source link…"
-            aria-invalid={!!errors.notes}
-          />
-          {errors.notes && <span className="text-sm text-warn">{errors.notes}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted">Meal</span>
-          <select name="meal" className="input" defaultValue={defaultMeal}>
-            {MEALS.map((m) => <option key={m} value={m}>{MEAL_LABEL[m]}</option>)}
-          </select>
-        </label>
-        {allowSaveAsFood && (
-          <label className="check text-sm">
-            <input type="checkbox" name="save_food" /> Save as food (needs a name) for 2-tap re-logging
-          </label>
-        )}
-        {errors.log_date && <p className="text-sm text-warn">{errors.log_date}</p>}
-        {warning && <p role="alert" className="text-sm text-warn">{warning} Tap Save again to keep it.</p>}
-        {confirmBig && <p role="alert" className="text-sm text-warn">That&apos;s over 5,000 kcal in one entry. Sure? Tap Save again.</p>}
-        {message && <p role="alert" className="text-sm text-warn">{message}</p>}
-        <div className="flex gap-2">
-          {onDelete && <button type="button" className="btn btn-ghost text-danger" onClick={onDelete}>Delete</button>}
-          <button className="btn flex-1" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"} <Arrow /></button>
-        </div>
-      </form>
-    </Sheet>
-  );
-}
-
-function Input({ name, label, error, ...rest }: { name: string; label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">{label}</span>
-      <input name={name} className="input" inputMode="decimal" autoComplete="off" aria-invalid={!!error} {...rest} />
-      {error && <span className="text-sm text-warn">{error}</span>}
-    </label>
   );
 }

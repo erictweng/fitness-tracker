@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { todayFor } from "@/lib/profile";
 import { ageOn, isIsoDate } from "@/lib/domain/day";
+import { number } from "@/lib/form";
 import { ftInToCm } from "@/lib/domain/units";
 
 export type SettingsState = { ok?: boolean; errors?: Record<string, string>; message?: string } | null;
 
 const oneOf = <T extends string>(v: FormDataEntryValue | null, opts: readonly T[]): T | null =>
   opts.includes(String(v) as T) ? (String(v) as T) : null;
-const n = (v: FormDataEntryValue | null) => (String(v ?? "").trim() === "" ? NaN : Number(v));
 
 type Update = Record<string, string | number | boolean>;
 
@@ -35,10 +35,10 @@ export async function saveGoal(_: SettingsState, form: FormData): Promise<Settin
   const activity = oneOf(form.get("activity_level"), ["sedentary", "light", "moderate", "very_active"] as const);
   const sex = oneOf(form.get("sex"), ["male", "female"] as const);
   // People type a plain size; the goal decides the direction. Stored negative for a cut.
-  const size = Math.abs(Math.round(n(form.get("goal_adjust_kcal"))));
-  const proteinValue = n(form.get("protein_value"));
+  const size = Math.abs(Math.round(number(form, "goal_adjust_kcal")));
+  const proteinValue = number(form, "protein_value");
   const birth = String(form.get("birth_date") ?? "");
-  const heightCm = heightUnit === "cm" ? n(form.get("height_cm")) : ftInToCm(n(form.get("height_ft")), n(form.get("height_in")) || 0);
+  const heightCm = heightUnit === "cm" ? number(form, "height_cm") : ftInToCm(number(form, "height_ft"), number(form, "height_in") || 0);
 
   if (!goal) errors.goal = "Pick one.";
   if (!proteinRule) errors.protein_rule = "Pick one.";
@@ -71,7 +71,7 @@ export async function saveLogging(_: SettingsState, form: FormData): Promise<Set
   const ctx = await requireUser();
   const errors: Record<string, string> = {};
   const weightUnit = oneOf(form.get("weight_unit"), ["lb", "kg"] as const);
-  const dayEnd = Math.round(n(form.get("day_end_hour")));
+  const dayEnd = Math.round(number(form, "day_end_hour"));
   if (!weightUnit) errors.weight_unit = "Pick one.";
   if (!(dayEnd >= 0 && dayEnd <= 6)) errors.day_end_hour = "Pick midnight to 6 AM.";
   return saveProfile(errors, {
@@ -85,8 +85,8 @@ export async function saveLogging(_: SettingsState, form: FormData): Promise<Set
 
 export async function saveTargets(_: SettingsState, form: FormData): Promise<SettingsState> {
   const { supabase, profile } = await requireUser();
-  const kcal = Math.round(n(form.get("kcal")));
-  const protein = Math.round(n(form.get("protein_g")));
+  const kcal = Math.round(number(form, "kcal"));
+  const protein = Math.round(number(form, "protein_g"));
   const errors: Record<string, string> = {};
   if (!(kcal >= 800 && kcal <= 8000)) errors.kcal = "800–8,000 kcal.";
   if (!(protein >= 0 && protein <= 500)) errors.protein_g = "0–500 g.";

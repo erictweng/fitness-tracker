@@ -2,24 +2,18 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { MEALS, type Meal } from "@/lib/domain/day";
+import type { Meal } from "@/lib/domain/day";
 import { macroText, totals } from "@/lib/domain/entries";
 import { foodSummary, scaleFood, searchFoods, type Food } from "@/lib/domain/foods";
+import type { FoodLibrary, MealWithItems } from "@/lib/foods-data";
 import { submitOrQueue } from "@/lib/offline-queue";
 import { Arrow } from "@/app/arrow";
+import { Field, MealSelect } from "@/app/field";
 import { Sheet, type SheetHandle } from "@/app/sheet";
-
-export type Picker = {
-  foods: Food[];
-  recents: Food[];
-  meals: { id: string; name: string; items: { id: string; servings: number; food: Food }[] }[];
-};
-
-const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 type Props = {
   userId: string;
-  picker: Picker;
+  picker: FoodLibrary;
   defaultMeal: Meal;
   logDate: () => string;
   onClose: () => void;
@@ -30,7 +24,7 @@ type Props = {
 
 const MANAGE = "text-btn -ml-3 self-start text-sm text-muted";
 
-type View = { kind: "pick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: Picker["meals"][number] };
+type View = { kind: "pick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: MealWithItems };
 
 export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuickAdd, manageHref }: Props) {
   const [view, setView] = useState<View>({ kind: "pick" });
@@ -119,17 +113,6 @@ function FoodRow({ food, onPick }: { food: Food; onPick: () => void }) {
   );
 }
 
-function MealSelect({ value, onChange }: { value: Meal; onChange: (m: Meal) => void }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted">Meal</span>
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value as Meal)}>
-        {MEALS.map((m) => <option key={m} value={m}>{MEAL_LABEL[m]}</option>)}
-      </select>
-    </label>
-  );
-}
-
 function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: string; food: Food; defaultMeal: Meal; logDate: () => string; onDone: () => void }) {
   const [unit, setUnit] = useState<"servings" | "grams">("servings");
   const [qty, setQty] = useState("1");
@@ -163,13 +146,13 @@ function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: st
         <p className="text-sm text-muted">{foodSummary(food)}</p>
       </div>
       <div className="flex gap-8">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="text-sm text-muted">{unit === "grams" ? "Grams" : "Servings"}</span>
-          <input className="input" inputMode="decimal" aria-label="Amount" value={qty} onChange={(e) => { setQty(e.target.value); setErr(null); }} />
-        </label>
+        <div className="flex-1">
+          <Field label={unit === "grams" ? "Grams" : "Servings"}>
+            <input className="input" inputMode="decimal" aria-label="Amount" value={qty} onChange={(e) => { setQty(e.target.value); setErr(null); }} />
+          </Field>
+        </div>
         {food.serving_g && (
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted">Unit</span>
+          <Field label="Unit">
             <select
               className="input"
               aria-label="Unit"
@@ -183,20 +166,20 @@ function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: st
               <option value="servings">servings</option>
               <option value="grams">grams</option>
             </select>
-          </label>
+          </Field>
         )}
       </div>
       <p className="text-sm tabular-nums" data-testid="amount-preview">
         {preview ? `${Math.round(preview.kcal)} kcal · ${preview.protein_g === null ? "protein N/A" : `${preview.protein_g}g protein`}` : "—"}
       </p>
-      <MealSelect value={meal} onChange={setMeal} />
+      <MealSelect value={meal} onChange={(e) => setMeal(e.target.value as Meal)} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
       <button type="button" className="btn" onClick={add} disabled={pending}>{pending ? "Adding…" : "Add"} <Arrow /></button>
     </div>
   );
 }
 
-function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: string; meal: Picker["meals"][number]; defaultMeal: Meal; logDate: () => string; onDone: () => void }) {
+function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: string; meal: MealWithItems; defaultMeal: Meal; logDate: () => string; onDone: () => void }) {
   const [slot, setSlot] = useState<Meal>(defaultMeal);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -234,7 +217,7 @@ function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: s
         ))}
       </ul>
       <p className="text-sm tabular-nums">Total {kcal} kcal · protein {macroText(t.protein, t.missingProtein, t.count)}</p>
-      <MealSelect value={slot} onChange={setSlot} />
+      <MealSelect value={slot} onChange={(e) => setSlot(e.target.value as Meal)} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
       <button type="button" className="btn" onClick={log} disabled={pending}>{pending ? "Logging…" : "Log meal"} <Arrow /></button>
     </div>

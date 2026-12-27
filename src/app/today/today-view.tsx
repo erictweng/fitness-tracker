@@ -2,9 +2,9 @@ import { Arrow } from "@/app/arrow";
 import { DayScreen } from "@/app/day-nav";
 import { DayHeader } from "@/app/day-header";
 import { NavigationLink } from "@/app/navigation-link";
-import { totals } from "@/lib/domain/entries";
-import type { Profile, Target } from "@/lib/profile";
-import { DayLog, type EntryRow } from "./day-log";
+import { totals, type EntryRow } from "@/lib/domain/entries";
+import { requiredMacros, type Profile, type Target } from "@/lib/profile";
+import { DayLog } from "./day-log";
 import type { Trend } from "@/lib/history-data";
 import { DaySummary } from "./day-summary";
 import { SuggestionCard } from "./suggestion-card";
@@ -65,7 +65,7 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
           date={date}
           timezone={profile.timezone}
           dayEndHour={profile.day_end_hour}
-          required={{ protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs }}
+          required={requiredMacros(profile)}
         />
       </DaySummary>
     </DayScreen>
