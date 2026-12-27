@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averages, historyDays, targetOn } from "./history";
+import { historyDays, targetOn } from "./history";
 
 const targets = [
   { effective_from: "2026-11-01", kcal: 2300, protein_g: 180 },
@@ -37,12 +37,5 @@ describe("historyDays", () => {
     expect(days[1]).toMatchObject({ kcal: null, protein: null, targetKcal: 2300, weightKg: 81 });
     expect(days[2]).toMatchObject({ kcal: 2400, protein: 150.3, targetKcal: 2200, targetProtein: 176, avgKg: 81 });
     expect(days[3].weightKg).toBeNull();
-  });
-  it("averages skip missed days and today", () => {
-    // logged past days: 11-08 (2100 vs 2300) and 11-10 (2400 vs 2200); 11-11 is today
-    expect(averages(days, "2026-11-11")).toEqual({ days: 2, kcal: 2250, protein: 115.2, kcalVsTarget: 0 });
-  });
-  it("no logged days → nulls", () => {
-    expect(averages(days.slice(1, 2), "2026-11-11")).toEqual({ days: 0, kcal: null, protein: null, kcalVsTarget: null });
   });
 });

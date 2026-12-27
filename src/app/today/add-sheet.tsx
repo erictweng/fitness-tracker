@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { MEALS, type Meal } from "@/lib/domain/day";
+import { macroText, totals } from "@/lib/domain/entries";
 import { foodSummary, scaleFood, searchFoods, type Food } from "@/lib/domain/foods";
 import { submitOrQueue } from "@/lib/offline-queue";
+import { Arrow } from "@/app/arrow";
+import { Sheet, type SheetHandle } from "@/app/sheet";
 
 export type Picker = {
   foods: Food[];
@@ -28,25 +31,16 @@ type View = { kind: "pick" } | { kind: "food"; food: Food } | { kind: "meal"; me
 export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuickAdd }: Props) {
   const [view, setView] = useState<View>({ kind: "pick" });
   const [q, setQ] = useState("");
-  const results = useMemo(() => searchFoods(picker.foods, q), [picker.foods, q]);
+  const sheet = useRef<SheetHandle>(null);
+  const done = () => sheet.current?.close();
+  // Recents already show at the top, so the full list only repeats them while searching.
+  const results = useMemo(() => {
+    const recent = new Set(q ? [] : picker.recents.map((f) => f.id));
+    return searchFoods(picker.foods, q).filter((f) => !recent.has(f.id));
+  }, [picker, q]);
 
   return (
-    <div className="fixed inset-0 z-10 flex items-end justify-center bg-black/60" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label="Add food"
-        className="card m-0 flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-b-none"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          {view.kind === "pick" ? (
-            <h2 className="text-lg font-semibold">Add food</h2>
-          ) : (
-            <button type="button" className="text-muted" onClick={() => setView({ kind: "pick" })}>‹ Back</button>
-          )}
-          <button type="button" className="text-muted" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-
+    <Sheet ref={sheet} title="Add food" onClose={onClose} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
         {view.kind === "pick" && (
           <>
             <input
@@ -57,8 +51,8 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <button type="button" className="btn btn-ghost" onClick={onQuickAdd} data-testid="quick-add">
-              Quick add (type numbers)
+            <button type="button" className="row" onClick={onQuickAdd} data-testid="quick-add">
+              Quick add (type numbers) <Arrow className="text-muted" />
             </button>
             {!q && picker.recents.length > 0 && (
               <List title="Recent" testId="recents">
@@ -69,15 +63,15 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
               <List title="Meals" testId="meals">
                 {picker.meals.map((m) => (
                   <li key={m.id}>
-                    <button type="button" className="flex w-full items-center justify-between py-2 text-left" onClick={() => setView({ kind: "meal", meal: m })}>
-                      <span className="font-medium">{m.name}</span>
+                    <button type="button" className="row" onClick={() => setView({ kind: "meal", meal: m })}>
+                      <span>{m.name}</span>
                       <span className="text-sm text-muted">{m.items.length} foods</span>
                     </button>
                   </li>
                 ))}
               </List>
             )}
-            <List title={q ? "Matches" : "Saved foods"} testId="saved-foods">
+            {(q || results.length > 0 || picker.recents.length === 0) && <List title={q ? "Matches" : picker.recents.length ? "More saved foods" : "Saved foods"} testId="saved-foods">
               {results.length ? (
                 results.map((f) => <FoodRow key={f.id} food={f} onPick={() => setView({ kind: "food", food: f })} />)
               ) : (
@@ -85,23 +79,22 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
                   {picker.foods.length ? "No match." : "No saved foods yet. Use Quick add and tick \u201cSave as food\u201d, or add them under Manage foods."}
                 </li>
               )}
-            </List>
-            <Link href="/foods" className="text-center text-sm text-accent">Manage foods & meals</Link>
+            </List>}
+            <Link href="/foods" className="text-btn -ml-3 self-start text-sm text-muted">Manage foods & meals <Arrow /></Link>
           </>
         )}
 
-        {view.kind === "food" && <FoodAmount userId={userId} food={view.food} defaultMeal={defaultMeal} logDate={logDate} onDone={onClose} />}
-        {view.kind === "meal" && <MealConfirm userId={userId} meal={view.meal} defaultMeal={defaultMeal} logDate={logDate} onDone={onClose} />}
-      </div>
-    </div>
+        {view.kind === "food" && <FoodAmount userId={userId} food={view.food} defaultMeal={defaultMeal} logDate={logDate} onDone={done} />}
+        {view.kind === "meal" && <MealConfirm userId={userId} meal={view.meal} defaultMeal={defaultMeal} logDate={logDate} onDone={done} />}
+    </Sheet>
   );
 }
 
 function List({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
   return (
     <section data-testid={testId}>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <ul className="divide-y divide-border">{children}</ul>
+      <h3 className="text-sm text-muted">{title}</h3>
+      <ul className="rows">{children}</ul>
     </section>
   );
 }
@@ -109,8 +102,8 @@ function List({ title, testId, children }: { title: string; testId: string; chil
 function FoodRow({ food, onPick }: { food: Food; onPick: () => void }) {
   return (
     <li>
-      <button type="button" className="flex w-full flex-col py-2 text-left" onClick={onPick} data-testid="food-option">
-        <span className="font-medium">{food.name}</span>
+      <button type="button" className="flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
+        <span>{food.name}</span>
         <span className="text-xs text-muted">{foodSummary(food)}</span>
       </button>
     </li>
@@ -157,10 +150,10 @@ function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: st
   return (
     <div className="flex flex-col gap-3" data-testid="food-amount">
       <div>
-        <p className="text-lg font-semibold">{food.name}</p>
+        <p className="font-serif text-xl">{food.name}</p>
         <p className="text-sm text-muted">{foodSummary(food)}</p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-8">
         <label className="flex flex-1 flex-col gap-1">
           <span className="text-sm text-muted">{unit === "grams" ? "Grams" : "Servings"}</span>
           <input className="input" inputMode="decimal" aria-label="Amount" value={qty} onChange={(e) => { setQty(e.target.value); setErr(null); }} />
@@ -185,11 +178,11 @@ function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: st
         )}
       </div>
       <p className="text-sm tabular-nums" data-testid="amount-preview">
-        {preview ? `${Math.round(preview.kcal)} kcal · ${preview.protein_g ?? 0}g protein` : "—"}
+        {preview ? `${Math.round(preview.kcal)} kcal · ${preview.protein_g === null ? "protein N/A" : `${preview.protein_g}g protein`}` : "—"}
       </p>
       <MealSelect value={meal} onChange={setMeal} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
-      <button type="button" className="btn" onClick={add} disabled={pending}>{pending ? "Adding…" : "Add"}</button>
+      <button type="button" className="btn" onClick={add} disabled={pending}>{pending ? "Adding…" : "Add"} <Arrow /></button>
     </div>
   );
 }
@@ -201,7 +194,7 @@ function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: s
   const ids = useRef<string[] | null>(null);
   const rows = meal.items.map((i) => ({ ...i, scaled: scaleFood(i.food, { servings: i.servings })! }));
   const kcal = Math.round(rows.reduce((s, r) => s + r.scaled.kcal, 0));
-  const protein = Math.round(rows.reduce((s, r) => s + (r.scaled.protein_g ?? 0), 0) * 10) / 10;
+  const t = totals(rows.map((r) => ({ ...r.scaled, kcal: r.scaled.kcal })));
 
   function log() {
     ids.current ??= meal.items.map(() => crypto.randomUUID());
@@ -219,7 +212,7 @@ function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: s
 
   return (
     <div className="flex flex-col gap-3" data-testid="meal-confirm">
-      <p className="text-lg font-semibold">{meal.name}</p>
+      <p className="font-serif text-xl">{meal.name}</p>
       <ul className="flex flex-col gap-1 text-sm">
         {rows.map((r) => (
           <li key={r.id} className="flex justify-between">
@@ -231,10 +224,10 @@ function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: s
           </li>
         ))}
       </ul>
-      <p className="text-sm tabular-nums">Total {kcal} kcal · {protein}g protein</p>
+      <p className="text-sm tabular-nums">Total {kcal} kcal · protein {macroText(t.protein, t.missingProtein, t.count)}</p>
       <MealSelect value={slot} onChange={setSlot} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
-      <button type="button" className="btn" onClick={log} disabled={pending}>{pending ? "Logging…" : "Log meal"}</button>
+      <button type="button" className="btn" onClick={log} disabled={pending}>{pending ? "Logging…" : "Log meal"} <Arrow /></button>
     </div>
   );
 }

@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logDateFor, mealFor, MEALS, type Meal } from "@/lib/domain/day";
-import { NOTES_MAX, parseEntry, type Required } from "@/lib/domain/entries";
+import { macroText, NOTES_MAX, parseEntry, totals, type Required } from "@/lib/domain/entries";
 import { deleteEntry, restoreEntry, updateEntry, type EntryResult } from "../entries/actions";
+import { Arrow } from "@/app/arrow";
+import { Sheet, type SheetHandle } from "@/app/sheet";
+import { TabBar } from "@/app/tab-bar";
 import { AddSheet, type Picker } from "./add-sheet";
 import { discardPending, retryPending, submitOrQueue, useOfflineQueue } from "@/lib/offline-queue";
 
@@ -21,6 +24,8 @@ export type EntryRow = {
 };
 
 type Props = {
+  /** Food lists the day's meals. Calendar only adds food and shows what is waiting to sync. */
+  tab: "today" | "foods";
   userId: string;
   entries: EntryRow[];
   date: string;
@@ -29,17 +34,19 @@ type Props = {
   dayEndHour: number;
   required: Required;
   picker: Picker;
+  /** Arrived from another screen's + button. */
+  openAdd: boolean;
 };
 
 const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
 
 const OFFLINE_EDIT = "You're offline. Edits and deletes need a connection; new entries still save.";
 
-export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, required, picker }: Props) {
+export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHour, required, picker, openAdd }: Props) {
   const queue = useOfflineQueue(userId);
   const pendingHere = queue.filter((p) => p.preview.log_date === date);
   const [notice, setNotice] = useState<string | null>(null);
-  const [adding, setAdding] = useState<false | "pick" | "quick">(false);
+  const [adding, setAdding] = useState<false | "pick" | "quick">(openAdd ? "pick" : false);
   // "Today" is decided on the phone at entry time (spec: day rules).
   const logDate = () => (isToday ? logDateFor(new Date(), timezone, dayEndHour) : date);
   const [editing, setEditing] = useState<EntryRow | null>(null);
@@ -49,6 +56,8 @@ export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, r
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  useEffect(() => { if (openAdd) window.history.replaceState(null, "", "/"); }, [openAdd]); // so a reload doesn't reopen it
 
   const visible = entries.filter((e) => !hidden.has(e.id));
 
@@ -88,7 +97,7 @@ export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, r
   return (
     <>
       {queue.length > 0 && (
-        <div role="status" className="card flex flex-col gap-1 border-accent text-sm" data-testid="pending-banner">
+        <div role="status" className="flex flex-col gap-1 text-sm" data-testid="pending-banner">
           {queue.some((p) => !p.failed) && (
             <span>
               <span className="text-accent">●</span> {queue.filter((p) => !p.failed).length} waiting for signal · saved on this phone, syncs automatically
@@ -97,52 +106,57 @@ export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, r
           {queue.filter((p) => p.failed).map((p) => (
             <span key={p.key} className="flex items-center justify-between gap-2 text-warn">
               <span className="truncate" data-testid="pending-failed">Couldn&apos;t sync {p.preview.name || `${p.preview.kcal} kcal`}: {p.failed}</span>
-              <span className="flex shrink-0 gap-3">
-                <button type="button" className="text-muted underline" onClick={() => retryPending(userId, p.key)}>Retry</button>
-                <button type="button" className="text-muted underline" onClick={() => discardPending(userId, p.key)}>Discard</button>
+              <span className="flex shrink-0">
+                <button type="button" className="text-btn text-muted underline" onClick={() => retryPending(userId, p.key)}>Retry</button>
+                <button type="button" className="text-btn text-muted underline" onClick={() => discardPending(userId, p.key)}>Discard</button>
               </span>
             </span>
           ))}
         </div>
       )}
-      {notice && <p role="alert" className="card text-sm text-warn" data-testid="offline-notice">{notice}</p>}
-      {pendingHere.length > 0 && (
+      {notice && <p role="alert" className="text-sm text-warn" data-testid="offline-notice">{notice}</p>}
+      {tab === "foods" && pendingHere.length > 0 && (
         <section className="flex flex-col gap-2" aria-label="Waiting to sync" data-testid="pending">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Waiting to sync</h2>
+          <h2 className="text-xl">Waiting to sync</h2>
           <ul className="flex flex-col gap-2">
             {pendingHere.map((p) => (
-              <li key={p.key} className="card flex items-center justify-between opacity-80" data-testid="pending-entry">
+              <li key={p.key} className="row" data-testid="pending-entry">
                 <span className="flex flex-col">
-                  <span className="font-medium">{p.preview.name || "Quick add"}</span>
+                  <span>{p.preview.name || "Quick add"}</span>
                   <span className="text-xs text-muted">{MEAL_LABEL[p.preview.meal as Meal] ?? p.preview.meal} · <span className="text-accent">●</span> not synced yet</span>
                 </span>
-                <span className="tabular-nums font-semibold">{Math.round(p.preview.kcal)}</span>
+                <span className="tabular-nums">{Math.round(p.preview.kcal)}</span>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {visible.length === 0 && pendingHere.length === 0 ? (
-        <p className="card text-muted" data-testid="empty-day">Nothing logged yet — tap + to add your first food.</p>
-      ) : (
-        visible.length > 0 && MEALS.map((m) => {
+      {tab === "foods" && visible.length === 0 && pendingHere.length === 0 && (
+        <p className="text-muted" data-testid="empty-day">Nothing logged yet. Tap + to add your first food.</p>
+      )}
+      {tab === "foods" && (
+        MEALS.map((m) => {
           const rows = visible.filter((e) => e.meal === m);
           if (!rows.length) return null;
+          const sum = totals(rows);
           return (
-            <section key={m} className="flex flex-col gap-2" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">{MEAL_LABEL[m]}</h2>
-              <ul className="flex flex-col gap-2">
+            <section key={m} className="overflow-x-clip" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
+              <div className="flex items-baseline justify-between gap-3 pb-1">
+                <h2 className="text-xl">{MEAL_LABEL[m]}</h2>
+                <p className="text-sm tabular-nums text-muted" data-testid="meal-total">{sum.kcal} kcal · protein {macroText(sum.protein, sum.missingProtein, sum.count)}</p>
+              </div>
+              <ul className="rows">
                 {rows.map((e) => (
                   <SwipeRow key={e.id} onSwipeLeft={() => remove(e)}>
-                    <button type="button" className="card flex w-full items-center justify-between text-left" onClick={() => setEditing(e)} data-testid="entry">
-                      <span className="flex flex-col">
-                        <span className="font-medium">{e.name || "Quick add"}</span>
+                    <button type="button" className="row" onClick={() => setEditing(e)} data-testid="entry">
+                      <span className="flex min-w-0 flex-col">
+                        <span>{e.name || "Quick add"}</span>
                         <span className="text-xs text-muted">
-                          {e.protein_g ?? 0}g protein{e.source === "claude" && " · via Claude"}
+                          {e.protein_g === null ? "Protein N/A" : `${e.protein_g}g protein`}{e.source === "claude" && " · via Claude"}
                         </span>
                         {e.notes && <span className="line-clamp-1 text-xs text-muted" data-testid="entry-notes">{e.notes}</span>}
                       </span>
-                      <span className="tabular-nums font-semibold">{Math.round(e.kcal)}</span>
+                      <span className="tabular-nums">{Math.round(e.kcal)}</span>
                     </button>
                   </SwipeRow>
                 ))}
@@ -152,15 +166,7 @@ export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, r
         })
       )}
 
-      <button
-        type="button"
-        className="btn fixed bottom-6 right-6 h-16 w-16 rounded-full! text-3xl shadow-lg"
-        aria-label="Add food"
-        onClick={() => setAdding("pick")}
-        data-testid="add-food"
-      >
-        +
-      </button>
+      <TabBar active={tab} date={isToday ? undefined : date} onAdd={() => setAdding("pick")} />
 
       {adding === "pick" && (
         <AddSheet
@@ -217,9 +223,9 @@ export function DayLog({ userId, entries, date, isToday, timezone, dayEndHour, r
       )}
 
       {undo && (
-        <div role="status" className="card fixed bottom-28 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between" data-testid="undo-toast">
+        <div role="status" className="toast" data-testid="undo-toast">
           <span className="truncate">Deleted {undo.name}</span>
-          <button type="button" className="font-semibold text-accent" onClick={undoRemove}>Undo</button>
+          <button type="button" className="text-btn -mr-3 text-accent" onClick={undoRemove}>Undo</button>
         </div>
       )}
     </>
@@ -265,6 +271,7 @@ type SheetProps = {
 };
 
 function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, prepare, onDelete, allowSaveAsFood }: SheetProps) {
+  const sheet = useRef<SheetHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [warning, setWarning] = useState<string | null>(null);
   const [confirmBig, setConfirmBig] = useState(false);
@@ -294,7 +301,7 @@ function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, pr
     }
     start(async () => {
       const r = await submit(fd);
-      if (r.ok) onClose();
+      if (r.ok) sheet.current?.close();
       else if (r.needsConfirm) setConfirmBig(true);
       else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
     });
@@ -304,22 +311,15 @@ function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, pr
   const label = (k: "protein" | "fat" | "carbs", text: string) => `${text}${required[k] ? "" : " (optional)"}`;
 
   return (
-    <div className="fixed inset-0 z-10 flex items-end justify-center bg-black/60" onClick={onClose}>
+    <Sheet ref={sheet} title={title} onClose={onClose}>
       <form
-        role="dialog"
-        aria-label={title}
-        className="card m-0 flex w-full max-w-md flex-col gap-3 rounded-b-none"
-        onClick={(e) => e.stopPropagation()}
+        className="flex flex-col gap-4"
         onSubmit={onSubmit}
         onChange={() => { ackWarning.current = false; setWarning(null); setConfirmBig(false); }}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="text-muted" onClick={onClose} aria-label="Close">✕</button>
-        </div>
         <Input name="name" label="Name (optional)" defaultValue={initial?.name ?? ""} error={errors.name} inputMode="text" />
-        <div className="grid grid-cols-2 gap-2">
-          <Input name="kcal" label="Calories" defaultValue={v(initial?.kcal)} error={errors.kcal} autoFocus={!initial} />
+        <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+          <Input name="kcal" label="Calories" defaultValue={v(initial?.kcal)} error={errors.kcal} data-autofocus={initial ? undefined : ""} />
           <Input name="protein_g" label={label("protein", "Protein g")} defaultValue={v(initial?.protein_g)} error={errors.protein_g} />
           <Input name="fat_g" label={label("fat", "Fat g")} defaultValue={v(initial?.fat_g)} error={errors.fat_g} />
           <Input name="carbs_g" label={label("carbs", "Carbs g")} defaultValue={v(initial?.carbs_g)} error={errors.carbs_g} />
@@ -343,7 +343,7 @@ function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, pr
           </select>
         </label>
         {allowSaveAsFood && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="check text-sm">
             <input type="checkbox" name="save_food" /> Save as food (needs a name) for 2-tap re-logging
           </label>
         )}
@@ -353,10 +353,10 @@ function EntrySheet({ title, required, initial, defaultMeal, onClose, submit, pr
         {message && <p role="alert" className="text-sm text-warn">{message}</p>}
         <div className="flex gap-2">
           {onDelete && <button type="button" className="btn btn-ghost text-danger" onClick={onDelete}>Delete</button>}
-          <button className="btn flex-1" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+          <button className="btn flex-1" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"} <Arrow /></button>
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }
 

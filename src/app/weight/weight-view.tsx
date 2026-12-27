@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Arrow } from "@/app/arrow";
 import { toDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import type { WeighIn } from "@/lib/domain/weight";
+import { WeightChart, type WeightPoint } from "../history/charts";
 import { deleteWeighIn, restoreWeighIn, saveWeighIn } from "./actions";
-
-type Point = { date: string; kg: number | null; avgKg: number | null };
 
 const fmtDay = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 };
 
-export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; today: string; points: Point[]; recent: WeighIn[] }) {
+export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; today: string; points: WeightPoint[]; recent: WeighIn[] }) {
   const show = (kg: number) => toDisplayWeight(kg, unit).toFixed(1);
   const [date, setDate] = useState(today);
   const [value, setValue] = useState("");
@@ -51,21 +51,21 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
 
   return (
     <>
-      <section className="grid grid-cols-2 gap-3">
-        <div className="card">
+      <section className="grid grid-cols-2 gap-8">
+        <div>
           <p className="text-sm text-muted">Latest</p>
-          <p className="text-3xl font-bold tabular-nums" data-testid="latest-weight">{last ? `${show(last.weight_kg)}` : "—"}</p>
+          <p className="font-serif text-4xl tabular-nums" data-testid="latest-weight">{last ? `${show(last.weight_kg)}` : "—"}</p>
           <p className="text-xs text-muted">{last ? `${unit} · ${fmtDay(last.log_date)}` : unit}</p>
         </div>
-        <div className="card">
+        <div>
           <p className="text-sm text-muted">7-day average</p>
-          <p className="text-3xl font-bold tabular-nums" data-testid="avg-weight">{latestAvg === null ? "—" : show(latestAvg)}</p>
+          <p className="font-serif text-4xl tabular-nums" data-testid="avg-weight">{latestAvg === null ? "—" : show(latestAvg)}</p>
           <p className="text-xs text-muted">{latestAvg === null ? "Need 3 weigh-ins this week" : unit}</p>
         </div>
       </section>
 
-      <form className="card flex flex-col gap-3" onSubmit={save}>
-        <div className="grid grid-cols-2 gap-2">
+      <form className="flex flex-col gap-3" onSubmit={save}>
+        <div className="grid grid-cols-2 gap-8">
           <label className="flex flex-col gap-1">
             <span className="text-sm text-muted">Weight ({unit})</span>
             <input className="input" inputMode="decimal" aria-label="Weight" value={value} onChange={(e) => setValue(e.target.value)} required />
@@ -77,24 +77,24 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
             {errors.log_date && <span className="text-sm text-warn">{errors.log_date}</span>}
           </label>
         </div>
-        <button className="btn" type="submit" disabled={pending}>Save weigh-in</button>
+        <button className="btn" type="submit" disabled={pending}>Save weigh-in <Arrow /></button>
       </form>
 
-      <Chart points={points} unit={unit} />
+      <WeightChart days={points} toUnit={(kg) => toDisplayWeight(kg, unit)} unit={unit} testId="weight-chart" empty="Log a few weigh-ins to see your trend." />
 
-      <section className="card flex flex-col gap-2">
-        <h2 className="font-semibold">Recent</h2>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-xl">Recent</h2>
         {recent.length === 0 && <p className="text-sm text-muted">No weigh-ins yet.</p>}
-        <ul className="flex flex-col divide-y divide-border" data-testid="weigh-ins">
+        <ul className="rows" data-testid="weigh-ins">
           {recent.map((w) => (
-            <li key={w.log_date} className="flex items-center justify-between py-2">
-              <button type="button" className="flex flex-1 justify-between pr-4 text-left" onClick={() => { setDate(w.log_date); setValue(show(w.weight_kg)); }}>
+            <li key={w.log_date} className="flex items-center justify-between">
+              <button type="button" className="flex min-h-11 flex-1 items-center justify-between pr-2 text-left" onClick={() => { setDate(w.log_date); setValue(show(w.weight_kg)); }}>
                 <span>{fmtDay(w.log_date)}</span>
-                <span className="tabular-nums font-medium">{show(w.weight_kg)} {unit}</span>
+                <span className="tabular-nums">{show(w.weight_kg)} {unit}</span>
               </button>
               <button
                 type="button"
-                className="text-sm text-danger"
+                className="text-btn -mr-3 text-sm text-danger"
                 aria-label={`Delete ${w.log_date}`}
                 onClick={() => start(async () => {
                   const r = await deleteWeighIn(w.log_date);
@@ -109,11 +109,11 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
       </section>
 
       {undo && (
-        <div role="status" className="card fixed bottom-6 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between" data-testid="undo-toast">
+        <div role="status" className="toast" data-testid="undo-toast">
           <span className="truncate">{undo.text}</span>
           <button
             type="button"
-            className="font-semibold text-accent"
+            className="text-btn -mr-3 font-semibold text-accent"
             onClick={() => {
               const u = undo;
               setUndo(null);
@@ -125,33 +125,5 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
         </div>
       )}
     </>
-  );
-}
-
-function Chart({ points, unit }: { points: Point[]; unit: WeightUnit }) {
-  const vals = points.flatMap((p) => [p.kg, p.avgKg]).filter((v): v is number => v !== null).map((v) => toDisplayWeight(v, unit));
-  if (vals.length < 2) {
-    return <p className="card text-sm text-muted" data-testid="chart-empty">Log a few weigh-ins to see your trend.</p>;
-  }
-  const W = 340, H = 160, P = 24;
-  const min = Math.min(...vals) - 0.5, max = Math.max(...vals) + 0.5;
-  const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, points.length - 1);
-  const y = (v: number) => H - P - ((v - min) * (H - 2 * P)) / (max - min);
-  const avgPath = points
-    .map((p, i) => (p.avgKg === null ? null : `${x(i)},${y(toDisplayWeight(p.avgKg, unit))}`))
-    .filter(Boolean)
-    .join(" L ");
-  return (
-    <figure className="card" data-testid="weight-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Weight trend with 7-day average, in ${unit}`}>
-        <text x={P} y={14} className="fill-muted text-[10px]">{max.toFixed(1)}</text>
-        <text x={P} y={H - 6} className="fill-muted text-[10px]">{min.toFixed(1)}</text>
-        {avgPath && <path d={`M ${avgPath}`} fill="none" stroke="var(--accent)" strokeWidth={2.5} />}
-        {points.map((p, i) => (p.kg === null ? null : <circle key={p.date} cx={x(i)} cy={y(toDisplayWeight(p.kg, unit))} r={3} fill="var(--text)" opacity={0.7} />))}
-      </svg>
-      <figcaption className="mt-1 flex gap-4 text-xs text-muted">
-        <span>● daily</span><span className="text-accent">— 7-day average</span><span>up to 30 days</span>
-      </figcaption>
-    </figure>
   );
 }

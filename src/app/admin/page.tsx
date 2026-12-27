@@ -28,16 +28,16 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Admin</h1>
-        <Link className="btn btn-ghost" href="/">Back</Link>
+        <h1 className="text-3xl">Admin</h1>
+        <Link className="btn btn-ghost" href="/settings">Back</Link>
       </header>
       <p className="text-sm text-muted">
         You can manage who gets in. You can&apos;t see anyone&apos;s food or weight.
       </p>
-      <section className="card"><InviteForm /></section>
+      <section><InviteForm /></section>
 
-      <section className="card flex flex-col gap-3">
-        <h2 className="font-semibold">Pending invites</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl">Pending invites</h2>
         {(invites as InviteRow[] | null)?.length ? (
           <ul className="flex flex-col gap-2" data-testid="pending-invites">
             {(invites as InviteRow[]).map((i) => (
@@ -45,7 +45,7 @@ export default async function AdminPage() {
                 <span className="truncate">{i.email}</span>
                 <form action={revokeAction}>
                   <input type="hidden" name="email" value={i.email} />
-                  <button className="text-sm text-danger" type="submit">Revoke</button>
+                  <button className="text-btn -mr-3 text-sm text-danger" type="submit">Revoke</button>
                 </form>
               </li>
             ))}
@@ -55,8 +55,8 @@ export default async function AdminPage() {
         )}
       </section>
 
-      <section className="card flex flex-col gap-3">
-        <h2 className="font-semibold">Users</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl">Users</h2>
         <ul className="flex flex-col gap-2" data-testid="users">
           {((users as UserRow[] | null) ?? []).map((u) => (
             <li key={u.email} className="flex flex-col">

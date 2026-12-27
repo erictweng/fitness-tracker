@@ -42,6 +42,7 @@ test("offline: two entries wait on the phone, then sync exactly once", async ({ 
   const page = await ctx.newPage();
   await signIn(page, H);
   await onboard(page);
+  await page.goto("/foods");
   const uid = await userId(H);
 
   await ctx.setOffline(true);
@@ -76,10 +77,13 @@ test("unknown fat is not zero; notes are saved and shown", async ({ browser }) =
   const ctx = await browser.newContext({ timezoneId: LA });
   const page = await ctx.newPage();
   await signIn(page, H);
+  await page.goto("/foods");
   await quickAdd(page, { name: "Steak", kcal: "500", protein: "45", fat: "30", notes: "8 oz, restaurant guess" });
-  // The two offline entries above had no fat → 2 unknown; steak adds 30 g known.
-  await expect(page.getByTestId("fat-carbs")).toHaveText("Fat 30g + 2 unknown · Carbs not entered");
   await expect(page.getByTestId("entry-notes")).toHaveText("8 oz, restaurant guess");
+  await page.getByRole("link", { name: "Calendar" }).click();
+  // The two offline entries above had no fat; steak adds 30 g known → at least 30. Nobody entered carbs.
+  await expect(page.getByTestId("fat-left")).toHaveText("≥30g");
+  await expect(page.getByTestId("carbs-left")).toHaveText("N/A");
   const { data } = await admin.from("entries").select("notes, fat_g, carbs_g").eq("name", "Steak").eq("user_id", await userId(H)).single();
   expect(data).toEqual({ notes: "8 oz, restaurant guess", fat_g: 30, carbs_g: null });
   await ctx.close();
@@ -101,21 +105,25 @@ test("history: 7/30-day averages skip missed days and today; bars and target lin
   const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.getByRole("link", { name: "History" }).click();
-  await expect(page).toHaveURL(/\/history$/);
-  // 7 days: logged past days = -1 (1800/150) and -3 (2400/170) → avg 2100 kcal, 160 g; vs target 2000 → +100
-  await expect(page.getByTestId("avg-kcal")).toHaveText("2100");
-  await expect(page.getByTestId("avg-protein")).toHaveText("160g");
-  await expect(page.getByTestId("avg-vs-target")).toHaveText("+100 vs target");
-  await expect(page.getByTestId("days-logged")).toContainText("2 of the last 6 days logged");
-  // Bars: day -3, -1 and today (3 bars); missed days have none.
-  await expect(page.getByTestId("history-kcal-bar")).toHaveCount(3);
-
-  await page.getByRole("link", { name: "30 days" }).click();
+  // 7 days: logged past days = -1 (1800/150) and -3 (2400/170) → avg 2100 kcal, 160 g; vs target 2000 → 100 over
+  await page.getByRole("button", { name: "7-day avg" }).click();
+  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2100");
+  await expect(page.getByTestId("avg-kcal-eaten")).toHaveText("100 over target");
+  await expect(page.getByTestId("avg-protein-left")).toHaveText("160g");
+  await expect(page.getByTestId("avg-fat-left")).toHaveText("N/A");
+  await expect(page.getByTestId("days-logged")).toHaveText("2 of 7 days logged");
   // 30 days adds day -10 (2000/100): avg (1800+2400+2000)/3 = 2066.67 → 2067; protein (150+170+100)/3 = 140
-  await expect(page.getByTestId("avg-kcal")).toHaveText("2067");
-  await expect(page.getByTestId("avg-protein")).toHaveText("140g");
+  await page.getByRole("button", { name: "30-day avg" }).click();
+  await expect(page.getByTestId("avg-kcal-left")).toHaveText("2067");
+  await expect(page.getByTestId("avg-protein-left")).toHaveText("140g");
+
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  await page.getByRole("link", { name: "30 days" }).click();
+  // Bars: days -10, -3, -1 and today; missed days have none.
   await expect(page.getByTestId("history-kcal-bar")).toHaveCount(4);
+  await page.getByRole("link", { name: "7 days" }).click();
+  await expect(page.getByTestId("history-kcal-bar")).toHaveCount(3);
   // Only the onboarding weigh-in exists → no trend yet, shown as a message rather than an empty chart.
   await expect(page.getByTestId("history-weight-empty")).toBeVisible();
   await ctx.close();
@@ -131,7 +139,7 @@ test("export: zip of only my own CSVs", async ({ browser }) => {
   const ctx = await browser.newContext({ timezoneId: LA, acceptDownloads: true });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
   expect(download.suggestedFilename()).toMatch(/^fitness-export-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
@@ -160,7 +168,7 @@ test("delete account: typed confirmation, everything gone, signed out", async ({
   const ctx = await browser.newContext({ timezoneId: LA });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "Delete account…" }).click();
   const form = page.getByTestId("delete-account");
   await form.getByLabel("Type delete to confirm").fill("nope");

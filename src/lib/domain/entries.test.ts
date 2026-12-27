@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEntry, totals } from "./entries";
+import { macroText, parseEntry, totals } from "./entries";
 
 const form = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 const req = { protein: true, fat: false, carbs: false };
@@ -11,7 +11,17 @@ describe("totals", () => {
       { kcal: 300.4, protein_g: 25.5, fat_g: null, carbs_g: null },
       { kcal: 999, protein_g: 99, fat_g: 9, carbs_g: 9, deleted_at: "2026-11-12T00:00:00Z" },
     ]);
-    expect(t).toEqual({ kcal: 950, protein: 73.5, fat: 20, carbs: 60, count: 2, missingFat: 1, missingCarbs: 1 });
+    expect(t).toEqual({ kcal: 950, protein: 73.5, fat: 20, carbs: 60, count: 2, missingProtein: 0, missingFat: 1, missingCarbs: 1 });
+  });
+});
+
+describe("blank protein", () => {
+  it("is unknown, not zero", () => {
+    const t = totals([{ kcal: 100, protein_g: null, fat_g: 0, carbs_g: 0 }, { kcal: 100, protein_g: 20, fat_g: 0, carbs_g: 0 }]);
+    expect(t).toMatchObject({ protein: 20, missingProtein: 1, count: 2 });
+    expect(macroText(t.protein, t.missingProtein, t.count)).toBe("≥20g");
+    expect(macroText(0, 2, 2)).toBe("N/A");
+    expect(macroText(0, 0, 0)).toBe("0g");
   });
 });
 

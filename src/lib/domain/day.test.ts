@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, ageOn, isIsoDate, logDateFor, mealFor } from "./day";
+import { addDays, ageOn, isIsoDate, logDateFor, mealFor, longDate, monthOf } from "./day";
 
 const LA = "America/Los_Angeles";
 // 2026-11-12 01:30 PST = 09:30 UTC
@@ -58,5 +58,23 @@ describe("date helpers", () => {
   it("ageOn counts birthdays", () => {
     expect(ageOn("2000-11-12", "2026-11-11")).toBe(25);
     expect(ageOn("2000-11-12", "2026-11-12")).toBe(26);
+  });
+});
+
+describe("longDate", () => {
+  it("spells the date with the right ending", () => {
+    const end = (d: string) => longDate(`2026-12-${d}`).split(" ")[1];
+    expect(longDate("2026-12-26")).toBe("December 26th, 2026");
+    expect(["01", "02", "03", "04", "11", "12", "13", "21", "22", "23", "30", "31"].map(end)).toEqual(
+      ["1st,", "2nd,", "3rd,", "4th,", "11th,", "12th,", "13th,", "21st,", "22nd,", "23rd,", "30th,", "31st,"],
+    );
+  });
+});
+
+describe("monthOf", () => {
+  it("finds the ends of the month, across years and leap days", () => {
+    expect(monthOf("2026-12-26")).toEqual({ first: "2026-12-01", last: "2026-12-31", name: "December 2026" });
+    expect(monthOf("2028-02-10").last).toBe("2028-02-29");
+    expect(monthOf("2027-02-28").last).toBe("2027-02-28");
   });
 });

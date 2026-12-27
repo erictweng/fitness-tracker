@@ -72,3 +72,20 @@
 - [ ] Eric — run `supabase/migrations/0007_m5_whoop.sql` in the hosted SQL Editor, merge the PR, connect WHOOP in Settings
 - [ ] Eric + agent — after a week: compare the app's burned numbers with the WHOOP app's Calories
 
+## History heat map (2026-12-26, branch `history-heatmap`)
+- [x] agent — 13-week grid on History: calories, protein, workouts; tap a day for numbers and a link to it
+- [x] agent — History food query pages past Supabase's 1,000-row limit
+- [x] agent — Unit tests + e2e (levels, gaps, deleted rows, 1,200 entries, isolation, keyboard, 320 px)
+- [x] Eric — approved; ships in the `ui-polish` PR
+
+## UI polish (2026-12-26, branch `ui-polish`)
+- [x] agent — Audit items 1–15: protein colors, blank protein, 44px targets, sheets, tab bar, chart labels, dark controls, progress bars, meal cards, settings sub-pages, no duplicate foods, over mark, mini heat map, iPhone icon
+- [x] agent — `e2e/ui.spec.ts` checks tap size, text size and 320px width on every screen
+- [x] Eric — mini heat map to the top of Today; commit and open one PR
+- [ ] Eric — try the preview on a phone, then merge
+
+## Linen look (2026-12-26, branch `textile`)
+- [x] agent — Linen background, light + dark following the phone; stitched heat map squares; serif titles and numbers
+- [x] agent — Cards, filled buttons and boxed fields removed; rows, hairlines and arrows; date as text that opens the picker
+- [x] agent — Fat and carbs, 7/30-day averages, meals moved to Food, five-button bar
+- [ ] Eric — try it on a real iPhone, then merge PR #10

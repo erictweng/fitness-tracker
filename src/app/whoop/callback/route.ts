@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const origin = siteUrl(request);
   const params = request.nextUrl.searchParams;
   const done = (result: string) => {
-    const res = NextResponse.redirect(`${origin}/settings?whoop=${result}#whoop`, 303);
+    const res = NextResponse.redirect(`${origin}/settings/whoop?whoop=${result}`, 303);
     res.cookies.delete({ name: STATE_COOKIE, path: "/whoop" });
     return res;
   };

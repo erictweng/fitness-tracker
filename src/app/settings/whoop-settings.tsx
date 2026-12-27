@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { whoopConfig } from "@/lib/whoop/client";
 import { whoopStatus } from "@/lib/whoop/sync";
 import { disconnectWhoop } from "../whoop/actions";
+import { Arrow } from "@/app/arrow";
 import { WhoopSyncButton } from "./whoop-sync-button";
 
 const RESULT: Record<string, string> = {
@@ -27,8 +28,7 @@ export async function WhoopSettings({ supabase, result }: { supabase: SupabaseCl
   const s = await whoopStatus(supabase);
   const message = result ? RESULT[result] : null;
   return (
-    <section id="whoop" className="card flex flex-col gap-3" data-testid="whoop-settings">
-      <h2 className="font-semibold">WHOOP</h2>
+    <section id="whoop" className="flex flex-col gap-3" data-testid="whoop-settings">
       {message && (
         <p role="status" className={`text-sm ${result === "connected" ? "" : "text-warn"}`} data-testid="whoop-result">{message}</p>
       )}
@@ -59,7 +59,7 @@ export async function WhoopSettings({ supabase, result }: { supabase: SupabaseCl
           <p className="text-sm text-muted">
             Bring in calories burned and workouts from your own WHOOP (read-only; nothing is ever written to WHOOP).
           </p>
-          <a className="btn" href="/whoop/connect" data-testid="whoop-connect">Connect WHOOP</a>
+          <a className="btn" href="/whoop/connect" data-testid="whoop-connect">Connect WHOOP <Arrow /></a>
         </>
       ) : (
         <p className="text-sm text-muted">WHOOP isn&apos;t set up on this app yet.</p>

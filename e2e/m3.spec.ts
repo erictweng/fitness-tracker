@@ -103,11 +103,14 @@ test("kg user: averages in kg, g/kg protein, dismiss lasts the week, BMR floor",
   const now = localDate(new Date(), LA);
   const today = now.hour < 3 ? addDays(now.date, -1) : now.date;
 
-  await page.goto("/settings");
+  await page.goto("/settings/logging");
   await page.getByLabel("Weight unit").selectOption("kg");
+  await page.getByRole("button", { name: "Save logging" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goto("/settings/goal");
   await page.getByLabel("Protein rule").selectOption("per_kg");
   await page.getByLabel("Amount").fill("2");
-  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByRole("button", { name: "Save goal" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
 
   await page.goto("/weight");
@@ -115,22 +118,23 @@ test("kg user: averages in kg, g/kg protein, dismiss lasts the week, BMR floor",
   await page.reload();
   await expect(page.getByTestId("avg-weight")).toHaveText("79.0");
   await expect(page.getByTestId("latest-weight")).toHaveText("78.0");
-  await page.goto("/settings");
+  await page.goto("/settings/targets");
   await expect(page.getByTestId("suggested")).toContainText("158 g protein"); // 2 × 79.0
 
   await backdateTargets(G, 10, today);
   await page.goto("/");
-  await expect(page.getByTestId("weight-line")).toContainText("78.0 kg · 7-day avg 79.0");
+  await expect(page.getByTestId("weight-line")).toHaveText("Weight78.0 kg");
   await page.getByTestId("suggestion").getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByTestId("suggestion")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("suggestion")).toHaveCount(0);
 
   // An aggressive cut is capped at resting burn.
-  await page.goto("/settings");
+  await page.goto("/settings/goal");
   await page.getByLabel("Activity").selectOption("sedentary");
-  await page.getByLabel(/Daily deficit/).fill("-1500");
-  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByLabel(/Daily deficit/).fill("1500"); // a plain number, no minus sign
+  await page.getByRole("button", { name: "Save goal" }).click();
+  await page.getByRole("link", { name: /Check daily targets/ }).click();
   await expect(page.getByTestId("suggested")).toContainText("raised to your resting burn");
   expect(kgToLb(79)).toBeGreaterThan(0);
   await ctx.close();

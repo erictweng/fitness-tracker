@@ -12,13 +12,15 @@ protein against your own targets (cut / maintain / bulk). Every log is private.
 
 ## What it does
 - **Today:** calories and protein left / eaten / target, fat and carbs (blank values show as
-  "unknown", never 0), entries grouped by meal, edit and delete with Undo. Day ends at 3 AM by default.
+  "N/A", or "≥" when only some items have them), entries grouped by meal, edit and delete with Undo. Day ends at 3 AM by default.
+- **Getting around:** bottom bar with Calendar, Food, +, History and Settings; a heat map of the month leads Calendar (tap or slide to open a day).
 - **Logging:** quick add, saved foods (by serving or grams), saved meals, optional notes (≤ 280 chars).
   Past entries keep their numbers even if the saved food changes later.
 - **No signal:** new entries are kept on the phone under "Waiting to sync" and upload once when
   back online (client-generated ids, so retries never duplicate). Edits and deletes need a connection.
 - **Weight:** one weigh-in per day, 7-day average, trend chart, weekly target suggestion you accept or dismiss.
-- **History:** 7 / 30-day calories and protein vs target, weight with 7-day average.
+- **Averages and charts:** 7 / 30-day averages on Calendar; History has 7 / 30-day calories and protein vs target, weight with 7-day average.
+  13-week heat map of calories, protein or workouts; tap a day for its numbers.
   Averages skip days you didn't log and today.
 - **Your data:** export everything as a zip of CSVs; delete your account (removes every row now).
 - **Admin:** invite / revoke by email, see the user list, remove a user. No access to anyone's logs.

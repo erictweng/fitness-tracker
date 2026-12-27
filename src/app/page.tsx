@@ -1,16 +1,16 @@
+import { loadDayRows, loadTrend } from "@/lib/history-data";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getUserContext } from "@/lib/session";
 import { targetFor, todayFor } from "@/lib/profile";
-import { addDays, isIsoDate } from "@/lib/domain/day";
-import { sevenDayAverage, shouldSuggest } from "@/lib/domain/weight";
-import { latestWeighIn, loadWeighIns, loadWhoopDays, suggestionFor } from "@/lib/suggest";
+import { isIsoDate } from "@/lib/domain/day";
+import { shouldSuggest } from "@/lib/domain/weight";
+import { latestWeighIn, loadWhoopDays, suggestionFor } from "@/lib/suggest";
 import { whoopStatus } from "@/lib/whoop/sync";
 import { TodayView } from "./today/today-view";
 import { ClearQueues } from "./clear-queues";
 import { loadPicker } from "@/lib/foods-data";
-import type { EntryRow } from "./today/day-log";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { AUTH_ERROR_COPY, isAuthErrorCode } from "@/lib/auth-errors";
 
@@ -25,25 +25,25 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   if (!context) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-6">
-        <h1 className="text-3xl font-bold">Fitness Tracker</h1>
+        <h1 className="text-4xl">Fitness Tracker</h1>
         <p className="text-muted">Log food fast. Hit your calorie and protein targets.</p>
         {sp.deleted === "1" && (
-          <p role="status" className="card" data-testid="account-deleted">
+          <p role="status" data-testid="account-deleted">
             Your account and everything you logged were deleted.
             <ClearQueues />
           </p>
         )}
         {authError && (
-          <p role="alert" className="card text-warn" data-testid="auth-error">
+          <p role="alert" className="text-warn" data-testid="auth-error">
             {authError}
           </p>
         )}
         {configured ? (
-          <a className="btn" href="/auth/google" data-testid="google-sign-in">
+          <a className="btn btn-solid" href="/auth/google" data-testid="google-sign-in">
             Sign in with Google
           </a>
         ) : (
-          <p className="card text-muted" data-testid="not-configured">
+          <p className="text-muted" data-testid="not-configured">
             Sign-in isn&apos;t set up on this deployment yet. See docs/SETUP.md.
           </p>
         )}
@@ -61,18 +61,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const rawDate = Array.isArray(sp.date) ? sp.date[0] : sp.date;
   const date = rawDate && isIsoDate(rawDate) && rawDate <= today ? rawDate : today;
 
-  const [target, picker, weighIns, lastWeighIn, sugg, { data: entries }, { data: workouts }, whoopDays, whoop] = await Promise.all([
+  const trend = loadTrend(supabase, date, today); // not awaited: streams in behind the day's log
+  const [target, picker, lastWeighIn, sugg, rows, { data: workouts }, whoopDays, whoop] = await Promise.all([
     targetFor(supabase, date),
     loadPicker(supabase),
-    loadWeighIns(supabase, addDays(today, -6), today),
     latestWeighIn(supabase, today),
     date === today ? suggestionFor(supabase, profile, today) : null,
-    supabase
-      .from("entries")
-      .select("id, name, meal, kcal, protein_g, fat_g, carbs_g, source, log_date, notes")
-      .eq("log_date", date)
-      .is("deleted_at", null)
-      .order("logged_at", { ascending: true }),
+    loadDayRows(supabase, date),
     supabase
       .from("workouts")
       .select("id, type, minutes, kcal, notes, source")
@@ -84,17 +79,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     supabase.rpc("touch_last_active"),
   ]);
 
-  const rows: EntryRow[] = (entries ?? []).map((e) => ({
-    ...e,
-    kcal: Number(e.kcal),
-    protein_g: e.protein_g === null ? null : Number(e.protein_g),
-    fat_g: e.fat_g === null ? null : Number(e.fat_g),
-    carbs_g: e.carbs_g === null ? null : Number(e.carbs_g),
-  })) as EntryRow[];
-
-  const avg = sevenDayAverage(weighIns, today);
-  const latest = lastWeighIn;
-  const weight = { latestKg: latest?.weight_kg ?? null, avgKg: avg };
   const suggestion =
     date === today &&
     sugg &&
@@ -104,6 +88,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} weight={weight} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} openAdd={sp.add === "1"} trend={trend} />
   );
 }

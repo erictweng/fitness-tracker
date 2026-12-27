@@ -33,6 +33,7 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   const page = await ctx.newPage();
   await signIn(page, C);
   await onboard(page);
+  await page.goto("/foods");
   const now = localDate(new Date(), LA);
   const today = now.hour < 3 ? addDays(now.date, -1) : now.date;
   const yesterday = addDays(today, -1);
@@ -51,7 +52,7 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await newFood(page, { name: "Rice", serving: "100 g", grams: "100", kcal: "130", protein: "2.7", carbs: "28" });
   await expect(page.getByTestId("manage-foods")).toContainText("Greek yogurt");
   await expect(page.getByTestId("manage-foods")).toContainText("Rice");
-  await page.goto("/");
+  await page.goto("/foods");
 
   // Re-log a saved food in exactly 3 taps: + → food → Add
   await page.getByTestId("add-food").click(); // 1
@@ -73,7 +74,7 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await expect(eaten(page)).toContainText("534 eaten");
 
   // Yesterday: one serving of rice
-  await page.goto(`/?date=${yesterday}`);
+  await page.goto(`/foods?date=${yesterday}`);
   await page.getByTestId("add-food").click();
   await page.getByTestId("food-option").filter({ hasText: "Rice" }).first().click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -86,9 +87,9 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await edit.getByLabel("Calories").fill("200");
   await edit.getByRole("button", { name: "Save food" }).click();
   await expect(page.getByTestId("manage-foods")).toContainText("100 g · 200 kcal");
-  await page.goto(`/?date=${yesterday}`);
+  await page.goto(`/foods?date=${yesterday}`);
   await expect(eaten(page)).toHaveText("130 eaten");
-  await page.goto("/");
+  await page.goto("/foods");
   await expect(eaten(page)).toContainText("534 eaten");
 
   // Meal: yogurt × 1 + rice × 1.5 (now 200 kcal/serving) = 150 + 300 = 450
@@ -101,7 +102,7 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await m.getByLabel("Servings of Rice").fill("1.5");
   await m.getByRole("button", { name: "Save meal" }).click();
   await expect(page.getByTestId("manage-meals")).toContainText("Greek yogurt × 1, Rice × 1.5");
-  await page.goto("/");
+  await page.goto("/foods");
   await page.getByTestId("add-food").click();
   await page.getByTestId("meals").getByRole("button", { name: /Usual breakfast/ }).click();
   await expect(page.getByTestId("meal-confirm")).toContainText("Total 450 kcal");
@@ -113,9 +114,10 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await page.goto("/foods");
   await page.getByTestId("manage-foods").locator("li").filter({ hasText: "Rice" }).getByRole("button", { name: "Archive" }).click();
   await expect(page.getByTestId("manage-foods")).not.toContainText("Rice");
-  await page.goto("/");
+  await page.goto("/foods");
   await page.getByTestId("add-food").click();
-  await expect(page.getByTestId("saved-foods")).not.toContainText("Rice");
+  await expect(page.getByTestId("food-option").filter({ hasText: "Greek yogurt" })).toHaveCount(1); // once, not under Recent and Saved
+  await expect(page.getByTestId("food-option").filter({ hasText: "Rice" })).toHaveCount(0);
   await expect(page.getByTestId("recents")).not.toContainText("Rice");
   await page.getByTestId("meals").getByRole("button", { name: /Usual breakfast/ }).click();
   await expect(page.getByTestId("meal-confirm")).toContainText("(archived)");

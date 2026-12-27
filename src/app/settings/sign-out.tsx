@@ -14,7 +14,7 @@ export function SignOutButton({ userId }: { userId: string }) {
   }
   return (
     <form action="/auth/signout" method="post" onSubmit={onSubmit}>
-      <button className="btn btn-ghost w-full" type="submit">Sign out</button>
+      <button className="row" type="submit">Sign out</button>
     </form>
   );
 }
