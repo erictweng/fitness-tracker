@@ -141,7 +141,7 @@ export function DayLog({ tab, userId, entries, date, isToday, timezone, dayEndHo
           if (!rows.length) return null;
           const sum = totals(rows);
           return (
-            <section key={m} className="overflow-x-clip" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
+            <section key={m} className="overflow-x-clip lg:overflow-x-visible" aria-label={MEAL_LABEL[m]} data-testid={`meal-${m}`}>
               <div className="flex items-baseline justify-between gap-3 pb-1">
                 <h2 className="text-xl">{MEAL_LABEL[m]}</h2>
                 <p className="text-sm tabular-nums text-muted" data-testid="meal-total">{sum.kcal} kcal · protein {macroText(sum.protein, sum.missingProtein, sum.count)}</p>

@@ -26,24 +26,30 @@ export default async function FoodsPage({ searchParams }: PageProps<"/foods">) {
   const required = { protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs };
   return (
     <main className="page">
-      <div className="flex flex-col items-stretch">
+      <div className="flex flex-col items-stretch lg:w-[21.5rem]">
         <DayHeader base="/foods" date={date} today={today} />
-        <p className="text-center text-sm tabular-nums text-muted">
+        <p className="text-center text-sm tabular-nums text-muted lg:text-left">
           <span data-testid="kcal-eaten">{t.kcal} eaten{target ? ` / ${target.kcal}` : ""}</span> · protein {macroText(t.protein, t.missingProtein, t.count)}
         </p>
       </div>
-      <DayLog
-        tab="foods"
-        userId={profile.user_id}
-        entries={rows}
-        date={date}
-        isToday={date === today}
-        timezone={profile.timezone}
-        dayEndHour={profile.day_end_hour}
-        required={required}
-        picker={picker}
-      />
-      <FoodsManager foods={all} meals={picker.meals} required={required} />
+      <div className="columns">
+        <div className="stack">
+          <DayLog
+            tab="foods"
+            userId={profile.user_id}
+            entries={rows}
+            date={date}
+            isToday={date === today}
+            timezone={profile.timezone}
+            dayEndHour={profile.day_end_hour}
+            required={required}
+            picker={picker}
+          />
+        </div>
+        <div className="stack lg:-mt-2">
+          <FoodsManager foods={all} meals={picker.meals} required={required} />
+        </div>
+      </div>
     </main>
   );
 }

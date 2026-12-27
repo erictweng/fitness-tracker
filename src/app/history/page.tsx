@@ -39,7 +39,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
     <main className="page">
       <PageHeader title="History" />
       <Heatmap days={heat} />
-      <nav className="-mb-4 flex gap-5" aria-label="Range">
+      <nav className="-mb-4 flex gap-5 lg:-mt-2" aria-label="Range">
         {[7, 30].map((r) => (
           <NavigationLink
             key={r}
@@ -53,9 +53,11 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
         ))}
       </nav>
 
+      <div className="columns lg:grid-cols-3! lg:gap-x-12!">
       <BarChart days={days} value={(d) => d.kcal} target={(d) => d.targetKcal} kind="limit" unit="kcal" label="Calories vs target" testId="history-kcal" />
       <BarChart days={days} value={(d) => d.protein} target={(d) => d.targetProtein} kind="goal" unit="g" label="Protein vs target (g)" testId="history-protein" />
       <WeightChart days={days} toUnit={(kg) => toDisplayWeight(kg, u)} unit={u} testId="history-weight" empty="Not enough weigh-ins in this range for a trend." />
+      </div>
       <TabBar active="history" />
     </main>
   );

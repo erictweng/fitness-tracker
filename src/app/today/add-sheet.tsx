@@ -111,7 +111,7 @@ function List({ title, testId, children }: { title: string; testId: string; chil
 function FoodRow({ food, onPick }: { food: Food; onPick: () => void }) {
   return (
     <li>
-      <button type="button" className="flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
+      <button type="button" className="row-hover flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
         <span>{food.name}</span>
         <span className="text-xs text-muted">{foodSummary(food)}</span>
       </button>

@@ -1,11 +1,16 @@
 import { Arrow } from "./arrow";
 import { NavigationLink } from "./navigation-link";
 
-export function PageHeader({ title, back }: { title: string; back?: { href: string; label: string } }) {
+/** `beside`: on a desktop the list this page came from is already on screen, so the way back is hidden. */
+export function PageHeader({ title, back, beside = false }: { title: string; back?: { href: string; label: string }; beside?: boolean }) {
   return (
     <header className="flex flex-col">
-      {back && <NavigationLink className="text-btn -ml-3 self-start text-muted" href={back.href}><Arrow back /> {back.label}</NavigationLink>}
-      <h1 className="text-3xl">{title}</h1>
+      {back && (
+        <span className={beside ? "contents lg:hidden" : "contents"}>
+          <NavigationLink className="text-btn -ml-3 self-start text-muted" href={back.href}><Arrow back /> {back.label}</NavigationLink>
+        </span>
+      )}
+      <h1 className={`text-3xl ${beside ? "lg:text-2xl lg:leading-9" : ""}`}>{title}</h1>
     </header>
   );
 }

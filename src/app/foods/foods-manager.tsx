@@ -28,7 +28,7 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
         <ul className="rows" data-testid="manage-foods">
           {active.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2">
-              <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left" onClick={() => setEditingFood(f)}>
+              <button type="button" className="row-hover flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left lg:py-2" onClick={() => setEditingFood(f)}>
                 <span>{f.name}</span>
                 <span className="text-xs text-muted">{foodSummary(f)}</span>
               </button>
@@ -66,7 +66,7 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
         <ul className="rows" data-testid="manage-meals">
           {meals.map((m) => (
             <li key={m.id}>
-              <button type="button" className="flex min-h-14 w-full flex-col justify-center text-left" onClick={() => setEditingMeal(m)}>
+              <button type="button" className="row-hover flex min-h-14 w-full flex-col justify-center py-2 text-left" onClick={() => setEditingMeal(m)}>
                 <span>{m.name}</span>
                 <span className="text-xs text-muted">{m.items.map((i) => `${i.food.name} × ${i.servings}`).join(", ")}</span>
               </button>

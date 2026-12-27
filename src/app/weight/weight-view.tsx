@@ -51,11 +51,13 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
 
   return (
     <>
-      <section className="grid grid-cols-2 gap-8">
-        <div>
-          <p className="text-sm text-muted">Latest</p>
-          <p className="font-serif text-4xl tabular-nums" data-testid="latest-weight">{last ? `${show(last.weight_kg)}` : "—"}</p>
-          <p className="text-xs text-muted">{last ? `${unit} · ${fmtDay(last.log_date)}` : unit}</p>
+      <div className="columns">
+        <div className="stack">
+          <section className="grid grid-cols-2 gap-8">
+            <div>
+              <p className="text-sm text-muted">Latest</p>
+              <p className="font-serif text-4xl tabular-nums" data-testid="latest-weight">{last ? `${show(last.weight_kg)}` : "—"}</p>
+              <p className="text-xs text-muted">{last ? `${unit} · ${fmtDay(last.log_date)}` : unit}</p>
         </div>
         <div>
           <p className="text-sm text-muted">7-day average</p>
@@ -81,32 +83,34 @@ export function WeightView({ unit, today, points, recent }: { unit: WeightUnit; 
       </form>
 
       <WeightChart days={points} toUnit={(kg) => toDisplayWeight(kg, unit)} unit={unit} testId="weight-chart" empty="Log a few weigh-ins to see your trend." />
+        </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl">Recent</h2>
-        {recent.length === 0 && <p className="text-sm text-muted">No weigh-ins yet.</p>}
-        <ul className="rows" data-testid="weigh-ins">
-          {recent.map((w) => (
-            <li key={w.log_date} className="flex items-center justify-between">
-              <button type="button" className="flex min-h-11 flex-1 items-center justify-between pr-2 text-left" onClick={() => { setDate(w.log_date); setValue(show(w.weight_kg)); }}>
-                <span>{fmtDay(w.log_date)}</span>
-                <span className="tabular-nums">{show(w.weight_kg)} {unit}</span>
-              </button>
-              <button
-                type="button"
-                className="text-btn -mr-3 text-sm text-danger"
-                aria-label={`Delete ${w.log_date}`}
-                onClick={() => start(async () => {
-                  const r = await deleteWeighIn(w.log_date);
-                  if (r.ok && r.previousKg !== null) toast(`Deleted ${show(r.previousKg)} ${unit}`, w.log_date, r.previousKg);
-                })}
-              >
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section className="flex flex-col gap-2 lg:-mt-1">
+          <h2 className="text-xl">Recent</h2>
+          {recent.length === 0 && <p className="text-sm text-muted">No weigh-ins yet.</p>}
+          <ul className="rows" data-testid="weigh-ins">
+            {recent.map((w) => (
+              <li key={w.log_date} className="flex items-center justify-between">
+                <button type="button" className="row-hover flex min-h-11 flex-1 items-center justify-between pr-2 text-left" onClick={() => { setDate(w.log_date); setValue(show(w.weight_kg)); }}>
+                  <span>{fmtDay(w.log_date)}</span>
+                  <span className="tabular-nums">{show(w.weight_kg)} {unit}</span>
+                </button>
+                <button
+                  type="button"
+                  className="text-btn -mr-3 text-sm text-danger"
+                  aria-label={`Delete ${w.log_date}`}
+                  onClick={() => start(async () => {
+                    const r = await deleteWeighIn(w.log_date);
+                    if (r.ok && r.previousKg !== null) toast(`Deleted ${show(r.previousKg)} ${unit}`, w.log_date, r.previousKg);
+                  })}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       {undo && (
         <div role="status" className="toast" data-testid="undo-toast">

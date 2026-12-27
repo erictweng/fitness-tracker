@@ -36,33 +36,42 @@ export function TodayView({ profile, date, today, target, entries, workouts, pic
     <main className="page">
       <DayHeader base="/" date={date} today={today} />
 
-      <DaySummary date={date} today={today} totals={totals(entries)} target={target} trend={trend} />
-
-      <div className="rows">
-        <NavigationLink href="/weight" className="row" data-testid="weight-line">
-          <span>Weight</span>
-          <span className="flex items-center gap-2 text-sm tabular-nums">
-            {latestKg === null ? "Log a weigh-in" : `${toDisplayWeight(latestKg, u).toFixed(1)} ${u}`}
-            <Arrow />
-          </span>
-        </NavigationLink>
-        {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
-      </div>
-      {whoop.connected && isToday && <WhoopAutoSync />}
-      {suggestion && <SuggestionCard {...suggestion} />}
-
-      <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
-      <DayLog
-        tab="today"
-        userId={profile.user_id}
-        entries={entries}
+      <DaySummary
         date={date}
-        isToday={isToday}
-        timezone={profile.timezone}
-        dayEndHour={profile.day_end_hour}
-        required={{ protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs }}
-        picker={picker}
-      />
+        today={today}
+        totals={totals(entries)}
+        target={target}
+        trend={trend}
+        more={
+          <>
+            <div className="rows">
+              <NavigationLink href="/weight" className="row" data-testid="weight-line">
+                <span>Weight</span>
+                <span className="flex items-center gap-2 text-sm tabular-nums">
+                  {latestKg === null ? "Log a weigh-in" : `${toDisplayWeight(latestKg, u).toFixed(1)} ${u}`}
+                  <Arrow />
+                </span>
+              </NavigationLink>
+              {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
+            </div>
+            {whoop.connected && isToday && <WhoopAutoSync />}
+            {suggestion && <SuggestionCard {...suggestion} />}
+          </>
+        }
+      >
+        <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
+        <DayLog
+          tab="today"
+          userId={profile.user_id}
+          entries={entries}
+          date={date}
+          isToday={isToday}
+          timezone={profile.timezone}
+          dayEndHour={profile.day_end_hour}
+          required={{ protein: profile.require_protein, fat: profile.require_fat, carbs: profile.require_carbs }}
+          picker={picker}
+        />
+      </DaySummary>
     </main>
   );
 }

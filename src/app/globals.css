@@ -17,9 +17,13 @@
   --danger: #a5322c;
   --on-text: #fbfbf9;
   --thread: rgb(255 255 255 / 0.34);
+  --hover: rgb(29 31 30 / 0.05);
   --radius: 12px;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* How a sheet arrives and leaves: up from the bottom on a phone. */
+  --sheet-away: translateY(100%);
+  --sheet-away-opacity: 1;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: ui-serif, var(--font-serif-fallback), Georgia, serif;
 }
@@ -38,6 +42,7 @@
     --danger: #f0918a;
     --on-text: #1b1c1e;
     --thread: rgb(0 0 0 / 0.22);
+    --hover: rgb(243 243 239 / 0.07);
   }
 }
 
@@ -91,6 +96,17 @@ h2 {
   max-width: 28rem;
   margin-inline: auto;
   padding: 1.25rem 1.5rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* Two halves of a screen: stacked on a phone, side by side on a desktop. */
+@layer components {
+  .columns,
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
+  }
 }
 
 /* One line of a list: text, then a value or an arrow. */
@@ -282,16 +298,190 @@ select.input {
   opacity: 0;
 }
 
+.sheet[data-closing] {
+  opacity: var(--sheet-away-opacity);
+}
+
 html:has(.sheet[open]) {
   overflow: hidden;
 }
 
 @keyframes sheet-in {
-  from { transform: translateY(100%); }
+  from { transform: var(--sheet-away); opacity: var(--sheet-away-opacity); }
 }
 
 @keyframes fade-in {
   from { opacity: 0; }
+}
+
+/* With a mouse, what can be clicked says so. Colors change; nothing moves. */
+@media (hover: hover) and (pointer: fine) {
+  a,
+  summary,
+  select,
+  button:not(:disabled),
+  .check,
+  .check input {
+    cursor: pointer;
+  }
+
+  .row:is(a, button, summary),
+  .row-hover {
+    transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+
+  .row:is(a, button, summary):hover,
+  .row-hover:hover {
+    background-color: var(--hover);
+    box-shadow: -0.75rem 0 0 var(--hover), 0.75rem 0 0 var(--hover);
+  }
+
+  .icon-btn:hover,
+  .choice:hover,
+  .menu-item:hover {
+    color: var(--text);
+  }
+
+  .text-btn:hover,
+  .btn:not(.btn-solid, :disabled):hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+  }
+
+  .btn-solid:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 86%, var(--bg));
+  }
+}
+
+/*
+ * Desktop. The bottom bar becomes a menu on the left and screens use two columns.
+ * The menu and the screen sit together in the middle of a wide window.
+ */
+@media (min-width: 64rem) {
+  :root {
+    --menu: 12.5rem;
+    --screen: clamp(68rem, 66vw, 80rem);
+    --edge: max(0px, calc((100vw - var(--menu) - var(--screen)) / 2));
+    --sheet-away: translateY(6px);
+    --sheet-away-opacity: 0;
+  }
+
+  .page {
+    width: auto;
+    max-width: var(--screen);
+    margin-inline: calc(var(--edge) + var(--menu)) 0;
+    padding: 2rem 2.5rem;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 2rem 4.5rem;
+  }
+
+  .columns-list {
+    grid-template-columns: 19rem minmax(0, 28rem);
+  }
+
+  /* Calendar: the numbers run down the right; what comes after them goes under the month. */
+  .columns-day {
+    grid-template-rows: auto 1fr;
+  }
+
+  .columns-day > :nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .setting[aria-current] > :first-child {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+  }
+
+  .menu {
+    inset: 0 auto 0 var(--edge);
+    width: var(--menu);
+    padding: 2rem 0 0 1.5rem;
+  }
+
+  .menu-items {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    reading-flow: flex-visual;
+  }
+
+  .menu-item {
+    flex: none;
+    justify-content: flex-start;
+    gap: 0.875rem;
+    height: 2.75rem;
+    font-size: 1.0625rem;
+  }
+
+  .menu-item svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  /* Adding food leads the menu. */
+  .menu-add {
+    order: -1;
+    margin-bottom: 1rem;
+    color: var(--accent);
+  }
+
+  .menu-add:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+  }
+
+  /* The month grid has room for its dates, printed on the cloth above each square. */
+  .day-cell {
+    position: relative;
+    height: clamp(2.75rem, 6.5dvh, 4.25rem);
+    margin-top: 1.25rem;
+  }
+
+  .day-cell::before {
+    content: attr(data-day);
+    position: absolute;
+    bottom: calc(100% + 3px);
+    left: 1px;
+    font-size: 0.75rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .day-cell:is([aria-current])::before {
+    color: var(--text);
+  }
+
+  .toast {
+    bottom: 1.5rem;
+  }
+
+  /* Sheets open in the middle. */
+  .sheet {
+    inset: 0;
+    height: fit-content;
+    max-height: min(46rem, 88dvh);
+    margin: auto;
+    border-bottom: 1px solid var(--border);
+    border-radius: 22px;
+  }
+
+  .sheet[open] {
+    animation-duration: 220ms;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

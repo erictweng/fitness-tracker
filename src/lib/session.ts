@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { getProfile } from "./profile";
@@ -33,8 +34,8 @@ export async function getMe(): Promise<Me | null> {
   };
 }
 
-/** Return the verified user and their profile together for this request. */
-export async function getUserContext() {
+/** Return the verified user and their profile together. Asked once per page view, however many parts need it. */
+export const getUserContext = cache(async () => {
   const supabase = await createClient();
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getUser();
@@ -42,7 +43,7 @@ export async function getUserContext() {
   const profile = await getProfile(supabase, data.user.id);
   if (!profile) return null;
   return { supabase, user: data.user, profile };
-}
+});
 
 /** For pages and actions that require a signed-in user with a profile. */
 export async function requireUser() {

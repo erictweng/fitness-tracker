@@ -7,8 +7,9 @@ import { addDays, longDate, monthOf } from "@/lib/domain/day";
 import { heatLevel, heatText, weekday } from "@/lib/domain/heatmap";
 import type { Trend } from "@/lib/history-data";
 
-const GRID = "grid grid-cols-7 gap-1";
-const CELL = "flex h-5 items-center justify-center rounded-[2px]";
+const GRID = "grid grid-cols-7 gap-1 lg:gap-x-1.5";
+const CELL = "day-cell flex h-5 items-center justify-center rounded-[2px]";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Calendar cells for the month: null pads the first week so columns are weekdays, Sunday first. */
 function cellsOf(date: string): (string | null)[] {
@@ -18,14 +19,19 @@ function cellsOf(date: string): (string | null)[] {
   return out;
 }
 
+/** Desktop only: a phone's grid is too small to letter. */
+function Weekdays() {
+  return WEEKDAYS.map((w) => <span key={w} className="hidden text-xs text-muted lg:block" aria-hidden>{w}</span>);
+}
+
 /** Same height as the real thing, so nothing jumps when it arrives. */
 export function MonthGridLoading({ date }: { date: string }) {
-  return <div className={GRID} aria-hidden>{cellsOf(date).map((_, i) => <span key={i} className={CELL} />)}</div>;
+  return <div className={GRID} aria-hidden><Weekdays />{cellsOf(date).map((_, i) => <span key={i} className={CELL} />)}</div>;
 }
 
 /**
  * Calories for the month on screen, the open day ringed. Tap a day to open it, or slide to read days
- * and let go on the one you want. Scrolling the page over it does nothing.
+ * and let go on the one you want. Scrolling the page over it does nothing. A mouse reads days as it passes.
  */
 export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string; today: string; trend: Promise<Trend | null>; onRead: (text: string | null) => void; onOpen: () => void }) {
   const data = use(trend);
@@ -51,11 +57,18 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
     }
     return best && days.has(best) ? best : null;
   }
+  const words = (d: string) => `${longDate(d).split(",")[0]} · ${heatText(days.get(d)!, "kcal")}`;
   function read(e: PointerEvent) {
     const d = nearest(e);
     if (!d || d === held) return;
     setHeld(d);
-    onRead(`${longDate(d).split(",")[0]} · ${heatText(days.get(d)!, "kcal")}`);
+    onRead(words(d));
+  }
+  /** Only where the reading has its own line (desktop), so it never covers the choices under the grid. */
+  function hover(e: PointerEvent) {
+    if (e.pointerType !== "mouse" || !matchMedia("(min-width: 64rem)").matches) return;
+    const d = nearest(e);
+    onRead(d ? words(d) : null);
   }
   function release(go: boolean) {
     if (go && held) open(held);
@@ -78,15 +91,17 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
       aria-label={`${monthOf(date).name}, calories by day`}
       className={`${GRID} touch-pan-y select-none`}
       onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); read(e); } }}
-      onPointerMove={(e) => { if (held) read(e); }}
+      onPointerMove={(e) => { if (held) read(e); else hover(e); }}
+      onPointerLeave={() => { if (!held) onRead(null); }}
       onPointerUp={() => release(true)}
       onPointerCancel={() => release(false)}
       data-testid="month-heatmap"
     >
+      <Weekdays />
       {cellsOf(date).map((d, i) => {
         if (!d) return <span key={i} className={CELL} />;
         const day = days.get(d);
-        if (!day) return <span key={i} className={`${CELL} border border-border`} data-date={d} data-level="future" />;
+        if (!day) return <span key={i} className={`${CELL} border border-border`} data-date={d} data-day={Number(d.slice(8))} data-level="future" />;
         const level = heatLevel(day, "kcal");
         return (
           <button
@@ -100,6 +115,7 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
             className={`${CELL} ${level === 0 ? "" : "stitch"} ${d === ringed ? "ring-2 ring-text" : ""}`}
             style={{ backgroundColor: heatFill(level) }}
             data-date={d}
+            data-day={Number(d.slice(8))}
             data-level={level}
           >
             {level === "over" && <span className="flex size-3.5 items-center justify-center"><OverDot /></span>}

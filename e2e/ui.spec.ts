@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { addDays } from "../src/lib/domain/day";
 import { admin, localDate, onboard, resetUser, signIn, userId } from "./helpers";
 
@@ -396,5 +396,69 @@ test("equal weigh-ins, meal names, Back after adding, ranges and managing foods 
   await page.getByRole("button", { name: "+ New meal" }).click();
   await page.getByLabel("Add a food to this meal").selectOption({ label: "Oats" });
   expect((await page.getByTestId("meal-items").getByText("Oats").boundingBox())!.width).toBeGreaterThan(100);
+  await ctx.close();
+});
+
+test("desktop: menu on the left, two columns, settings beside their list; the phone keeps its layout", async ({ browser }) => {
+  const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 1440, height: 800 } });
+  const page = await ctx.newPage();
+  await signIn(page, U);
+  const box = async (l: Locator) => (await l.boundingBox())!;
+
+  // The bar's five links stand on the left with their names, adding food first.
+  const menu = page.getByTestId("tab-bar");
+  for (const name of ["Add food", "Calendar", "Food", "History", "Settings"]) await expect(menu.getByText(name, { exact: true })).toBeVisible();
+  expect((await box(menu.getByText("Add food"))).y).toBeLessThan((await box(menu.getByText("Calendar"))).y);
+  expect((await box(menu)).x + (await box(menu)).width).toBeLessThanOrEqual((await box(page.getByRole("heading", { level: 1 }))).x);
+
+  // Month left, numbers right, and the page fits the window.
+  const month = page.getByTestId("month-heatmap");
+  await expect(month).toBeVisible();
+  expect((await box(month)).x + (await box(month)).width).toBeLessThan((await box(page.getByTestId("stat-kcal"))).x);
+  for (const path of PAGES) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+    await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
+  }
+
+  // A mouse reads a day by passing over it.
+  await page.goto("/");
+  await month.locator(`[data-date="${today()}"]`).hover();
+  await expect(page.getByTestId("month-reading")).toContainText("kcal");
+  await page.mouse.move(1300, 780);
+  await expect(page.getByTestId("month-reading")).toHaveCount(0);
+
+  // Letting go of the mouse outside a sheet keeps it, and what was typed; a click outside closes it.
+  await page.getByTestId("add-food").click();
+  await page.getByTestId("quick-add").click();
+  const sheet = page.getByRole("dialog", { name: "Quick add" });
+  await sheet.getByLabel("Calories").fill("450");
+  const field = await box(sheet.getByLabel("Calories"));
+  await page.mouse.move(field.x + 20, field.y + field.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(60, 700, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  await expect(sheet.getByLabel("Calories")).toHaveValue("450");
+  await page.mouse.click(60, 700);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Settings opens its first page beside the list, and saving updates the list.
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\/targets$/);
+  await page.getByRole("link", { name: /^Logging/ }).click();
+  await expect(page.getByRole("heading", { name: "Logging" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Logging/ })).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Weight unit").selectOption("kg");
+  await page.getByRole("button", { name: "Save logging" }).click();
+  await expect(page.getByRole("link", { name: /^Logging/ })).toContainText("kg");
+
+  // On a phone it is the list, or the page opened from it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("link", { name: /^Logging/ })).toBeHidden();
+  await page.getByRole("main").getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("link", { name: /^Logging/ })).toContainText("kg");
+  await expect(menu.getByText("Calendar", { exact: true })).toBeHidden();
   await ctx.close();
 });

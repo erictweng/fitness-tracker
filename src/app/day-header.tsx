@@ -15,9 +15,9 @@ export function DayHeader({ base, date, today }: { base: "/" | "/foods"; date: s
   return (
     <header className="flex flex-col">
       <p className="sr-only" data-testid="day-title">{dayName(date, today)}</p>
-      <nav className="-mx-3 flex items-center justify-between" aria-label="Day">
+      <nav className="-mx-3 flex items-center justify-between lg:w-[23rem]" aria-label="Day">
         <NavigationLink className="icon-btn" href={`${base}?date=${addDays(date, -1)}`} aria-label="Previous day"><Arrow back /></NavigationLink>
-        <h1 className="text-[clamp(1.15rem,5.8vw,1.45rem)] whitespace-nowrap"><DayPicker base={base} date={date} today={today} /></h1>
+        <h1 className="text-[clamp(1.15rem,5.8vw,1.45rem)] whitespace-nowrap lg:text-[1.75rem]"><DayPicker base={base} date={date} today={today} /></h1>
         {date === today ? (
           <span className="w-11" aria-hidden />
         ) : (

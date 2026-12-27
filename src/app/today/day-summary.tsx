@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, Suspense, use, useState } from "react";
+import { Fragment, Suspense, use, useState, type ReactNode } from "react";
 import type { MacroAverage } from "@/lib/domain/averages";
 import { macroText, type Totals } from "@/lib/domain/entries";
 import type { Trend } from "@/lib/history-data";
@@ -8,43 +8,50 @@ import { MonthGrid, MonthGridLoading } from "./month-grid";
 
 type Mode = "day" | 7 | 30;
 type Target = { kcal: number; protein_g: number } | null;
-type Props = { date: string; today: string; totals: Totals; target: Target; trend: Promise<Trend | null> };
+type Props = { date: string; today: string; totals: Totals; target: Target; trend: Promise<Trend | null>; more: ReactNode; children: ReactNode };
 
 const MODES: { id: Mode; label: string }[] = [{ id: "day", label: "Day" }, { id: 7, label: "7-day avg" }, { id: 30, label: "30-day avg" }];
 
-/** The month at a glance, then four numbers: for the open day, or averaged over the days before it. */
-export function DaySummary({ date, today, totals, target, trend }: Props) {
+/**
+ * The month at a glance, then four numbers: for the open day, or averaged over the days before it.
+ * On a desktop the month stands on the left; the numbers and `more` on the right, `children` under the month.
+ */
+export function DaySummary({ date, today, totals, target, trend, more, children }: Props) {
   const [mode, setMode] = useState<Mode>("day");
   const [reading, setReading] = useState<string | null>(null);
   return (
-    <>
-      <section className="flex flex-col" aria-label="Month">
+    <div className="columns columns-day">
+      <section className="relative" aria-label="Month">
         <Suspense fallback={<MonthGridLoading date={date} />}>
           <MonthGrid date={date} today={today} trend={trend} onRead={setReading} onOpen={() => setMode("day")} />
         </Suspense>
-        <div className="flex h-11 items-center justify-center text-sm">
-          {reading ? (
-            <p className="truncate tabular-nums text-muted" data-testid="month-reading">{reading}</p>
-          ) : (
-            <div className="flex items-center" role="group" aria-label="Numbers show">
-              {MODES.map((m, i) => (
-                <Fragment key={m.id}>
-                  {i > 0 && <span className="text-muted" aria-hidden>·</span>}
-                  <button type="button" className="choice justify-center px-2.5" aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>{m.label}</button>
-                </Fragment>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Under the month. On a phone it stands in for the choices below while a finger is down. */}
+        {reading && (
+          <p className="absolute inset-x-0 top-full flex h-11 items-center justify-center text-sm tabular-nums text-muted lg:h-8 lg:justify-start" data-testid="month-reading">
+            <span className="truncate">{reading}</span>
+          </p>
+        )}
       </section>
-      {mode === "day" ? (
-        <DayNumbers t={totals} target={target} />
-      ) : (
-        <Suspense fallback={<div className="min-h-[232px]" aria-hidden />}>
-          <AverageNumbers trend={trend} span={mode} />
-        </Suspense>
-      )}
-    </>
+      <div className="stack">
+        <div className={`-mt-8 flex h-11 items-center justify-center text-sm lg:-mx-2.5 lg:-mt-3 lg:-mb-4 lg:justify-start ${reading ? "max-lg:invisible" : ""}`} role="group" aria-label="Numbers show">
+          {MODES.map((m, i) => (
+            <Fragment key={m.id}>
+              {i > 0 && <span className="text-muted" aria-hidden>·</span>}
+              <button type="button" className="choice justify-center px-2.5" aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>{m.label}</button>
+            </Fragment>
+          ))}
+        </div>
+        {mode === "day" ? (
+          <DayNumbers t={totals} target={target} />
+        ) : (
+          <Suspense fallback={<div className="min-h-[232px]" aria-hidden />}>
+            <AverageNumbers trend={trend} span={mode} />
+          </Suspense>
+        )}
+        {more}
+      </div>
+      {children}
+    </div>
   );
 }
 

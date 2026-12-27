@@ -2,6 +2,9 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-27 — Desktop layout (Derek):** the app was drawn for a phone only, so from 1024px wide it uses the space: a menu on the
+  left, two columns, settings beside their list. Same screens, same features, same look; below 1024px nothing changes.
+  The layout is described in `DESIGN.md`.
 - **2026-12-26 — New look requested (Eric):** white textile background, plus a dark mode with a white textile design; simple and classy.
   Picks: 1a linen, 2a soft charcoal linen for dark, 3a follow the phone's setting.
   Also: fewer boxes, widgets and buttons; text and arrows like Nineteenth; the date is only text ("← December 26th, 2026").

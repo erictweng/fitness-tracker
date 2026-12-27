@@ -70,68 +70,70 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
         ))}
       </div>
 
-      <div className="flex gap-[3px]">
-        <div className="flex w-7 shrink-0 flex-col gap-[3px] pt-4 text-[11px] text-muted" aria-hidden>
-          {WEEKDAYS.map((w, r) => (
-            <span key={w} className="flex flex-1 items-center">{r % 2 === 1 ? w.slice(0, 3) : ""}</span>
-          ))}
+      <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-x-12">
+        <div className="flex gap-[3px]">
+          <div className="flex w-7 shrink-0 flex-col gap-[3px] pt-4 text-[11px] text-muted" aria-hidden>
+            {WEEKDAYS.map((w, r) => (
+              <span key={w} className="flex flex-1 items-center">{r % 2 === 1 ? w.slice(0, 3) : ""}</span>
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-1 touch-pan-y select-none gap-[3px]" role="group" aria-label="Days, use arrow keys to move" onPointerDown={scrub} onPointerMove={scrub} data-testid="heat-plot">
+            {weeks.map((week, c) => (
+              <div key={week[0].date} className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <span className="h-[13px] overflow-visible whitespace-nowrap text-[11px] leading-[13px] text-muted" aria-hidden>
+                  {/* Skip the first column's label when the next column starts a new month, so they don't collide. */}
+                  {(c === 0 ? !weeks[1] || month(weeks[1][0].date) === month(week[0].date) : month(week[0].date) !== month(weeks[c - 1][0].date))
+                    ? month(week[0].date)
+                    : ""}
+                </span>
+                {week.map((d, r) => {
+                  const i = c * 7 + r;
+                  const level = heatLevel(d, metric);
+                  return (
+                    <button
+                      key={d.date}
+                      ref={(el) => { cells.current[i] = el; }}
+                      type="button"
+                      tabIndex={i === selected ? 0 : -1}
+                      aria-pressed={i === selected}
+                      aria-label={`${label(i)}: ${heatText(d, metric)}`}
+                      onClick={() => setSelected(i)}
+                      onKeyDown={(e) => onKeyDown(e, i)}
+                      data-testid="heat-cell"
+                      data-date={d.date}
+                      data-level={level}
+                      className={`flex aspect-square w-full items-center justify-center rounded-[2px] lg:aspect-auto lg:h-6 ${level === 0 ? "" : "stitch"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
+                      style={{ backgroundColor: heatFill(level) }}
+                    >
+                      {level === "over" && <span className="contents lg:flex lg:size-4 lg:items-center lg:justify-center"><OverDot /></span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex min-w-0 flex-1 touch-pan-y select-none gap-[3px]" role="group" aria-label="Days, use arrow keys to move" onPointerDown={scrub} onPointerMove={scrub} data-testid="heat-plot">
-          {weeks.map((week, c) => (
-            <div key={week[0].date} className="flex min-w-0 flex-1 flex-col gap-[3px]">
-              <span className="h-[13px] overflow-visible whitespace-nowrap text-[11px] leading-[13px] text-muted" aria-hidden>
-                {/* Skip the first column's label when the next column starts a new month, so they don't collide. */}
-                {(c === 0 ? !weeks[1] || month(weeks[1][0].date) === month(week[0].date) : month(week[0].date) !== month(weeks[c - 1][0].date))
-                  ? month(week[0].date)
-                  : ""}
-              </span>
-              {week.map((d, r) => {
-                const i = c * 7 + r;
-                const level = heatLevel(d, metric);
-                return (
-                  <button
-                    key={d.date}
-                    ref={(el) => { cells.current[i] = el; }}
-                    type="button"
-                    tabIndex={i === selected ? 0 : -1}
-                    aria-pressed={i === selected}
-                    aria-label={`${label(i)}: ${heatText(d, metric)}`}
-                    onClick={() => setSelected(i)}
-                    onKeyDown={(e) => onKeyDown(e, i)}
-                    data-testid="heat-cell"
-                    data-date={d.date}
-                    data-level={level}
-                    className={`flex aspect-square w-full items-center justify-center rounded-[2px] ${level === 0 ? "" : "stitch"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
-                    style={{ backgroundColor: heatFill(level) }}
-                  >
-                    {level === "over" && <OverDot />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" data-testid="heat-legend">
-        <span className="flex items-center gap-1">
-          {LEGEND[metric][0]}
-          {LEVELS.map((l) => <span key={l} className="stitch size-3 rounded-[2px]" style={{ backgroundColor: heatFill(l) }} />)}
-          {LEGEND[metric][1]}
-        </span>
-        {metric === "kcal" && (
-          <span className="flex items-center gap-1"><span className="flex stitch size-3 items-center justify-center rounded-[2px]" style={{ backgroundColor: heatFill("over") }}><OverDot /></span>Over</span>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <div aria-live="polite" data-testid="heat-detail">
-          <p className="font-serif text-lg">{label(selected)}{selected === last ? " (today)" : ""}</p>
-          <p className="text-sm tabular-nums text-muted">{heatText(day, metric)}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted lg:pt-3 lg:pl-8" data-testid="heat-legend">
+          <span className="flex items-center gap-1">
+            {LEGEND[metric][0]}
+            {LEVELS.map((l) => <span key={l} className="stitch size-3 rounded-[2px]" style={{ backgroundColor: heatFill(l) }} />)}
+            {LEGEND[metric][1]}
+          </span>
+          {metric === "kcal" && (
+            <span className="flex items-center gap-1"><span className="flex stitch size-3 items-center justify-center rounded-[2px]" style={{ backgroundColor: heatFill("over") }}><OverDot /></span>Over</span>
+          )}
         </div>
-        <NavigationLink className="text-btn -mr-3" href={`/?date=${day.date}`} prefetch={false}>
-          Open day <Arrow />
-        </NavigationLink>
+
+        <div className="flex items-center justify-between gap-3 lg:col-start-2 lg:row-start-1 lg:flex-col lg:items-start lg:justify-start lg:pt-3">
+          <div aria-live="polite" data-testid="heat-detail">
+            <p className="font-serif text-lg lg:text-xl">{label(selected)}{selected === last ? " (today)" : ""}</p>
+            <p className="text-sm tabular-nums text-muted">{heatText(day, metric)}</p>
+          </div>
+          <NavigationLink className="text-btn -mr-3 lg:-ml-3" href={`/?date=${day.date}`} prefetch={false}>
+            Open day <Arrow />
+          </NavigationLink>
+        </div>
       </div>
     </section>
   );
