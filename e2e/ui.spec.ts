@@ -149,8 +149,8 @@ test("heat map: slide across to pick days; over days carry a mark; picking a dat
   await admin.from("entries").insert({ id: crypto.randomUUID(), user_id: await userId(U), log_date: over, meal: "lunch", name: "Party", kcal: 3500, protein_g: 90, source: "app" });
   await page.goto("/history");
   const cell = (d: string) => page.locator(`[data-testid=heat-cell][data-date="${d}"]`);
-  await expect(cell(over).locator("span")).toHaveCount(1);
-  await expect(cell(addDays(today(), -1)).locator("span")).toHaveCount(0);
+  await expect(cell(over).locator("[aria-hidden]")).toHaveCount(1);
+  await expect(cell(addDays(today(), -1)).locator("[aria-hidden]")).toHaveCount(0);
   const a = (await cell(addDays(today(), -28)).boundingBox())!, b = (await cell(over).boundingBox())!;
   await page.mouse.move(a.x + 9, a.y + 9);
   await page.mouse.down();

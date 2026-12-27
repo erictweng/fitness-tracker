@@ -158,6 +158,7 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   await page.goto("/settings/targets");
   await expect(page.getByTestId("suggested")).toContainText("120 g protein");
   await page.getByRole("link", { name: "Food", exact: true }).click();
+  await expect(page).toHaveURL(/\/foods$/); // the + on Settings goes to Calendar
 
   const sheet = await addFood(page, { name: "Oats", kcal: "300", protein: "10" });
   await expect(sheet.getByText("Required.")).toBeVisible(); // carbs now required

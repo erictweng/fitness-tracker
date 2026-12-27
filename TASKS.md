@@ -101,5 +101,5 @@
 - [x] agent — Month grid shows dates on a desktop; hovering reads a day; sheets open as centered dialogs
 - [x] agent — Letting go of the mouse outside a sheet no longer closes it and loses what was typed
 - [x] agent — `DESIGN.md`; browser test for the desktop layout
-- [ ] Derek — approve the look
+- [x] Derek — approved the look; live on Terra since 2026-12-27
 - [ ] Eric — review and merge
