@@ -70,6 +70,11 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
     const d = nearest(e);
     onRead(d ? words(d) : null);
   }
+  /** With a mouse, letting go away from the grid means never mind. A finger may drift off it. */
+  function away(e: PointerEvent) {
+    const r = plot.current!.getBoundingClientRect();
+    return e.pointerType === "mouse" && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  }
   function release(go: boolean) {
     if (go && held) open(held);
     setHeld(null);
@@ -93,7 +98,7 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
       onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); read(e); } }}
       onPointerMove={(e) => { if (held) read(e); else hover(e); }}
       onPointerLeave={() => { if (!held) onRead(null); }}
-      onPointerUp={() => release(true)}
+      onPointerUp={(e) => release(!away(e))}
       onPointerCancel={() => release(false)}
       data-testid="month-heatmap"
     >

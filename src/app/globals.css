@@ -314,6 +314,10 @@ html:has(.sheet[open]) {
   from { opacity: 0; }
 }
 
+.skip {
+  display: none;
+}
+
 /* With a mouse, what can be clicked says so. Colors change; nothing moves. */
 @media (hover: hover) and (pointer: fine) {
   a,
@@ -404,6 +408,24 @@ html:has(.sheet[open]) {
     inset: 0 auto 0 var(--edge);
     width: var(--menu);
     padding: 2rem 0 0 1.5rem;
+  }
+
+  body:has(.menu) .skip {
+    position: fixed;
+    top: 0.5rem;
+    left: calc(var(--edge) + 1rem);
+    z-index: 40;
+    display: block;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .skip:not(:focus-visible) {
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 
   .menu-items {

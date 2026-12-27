@@ -421,8 +421,15 @@ test("desktop: menu on the left, two columns, settings beside their list; the ph
     await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
   }
 
-  // A mouse reads a day by passing over it.
+  // The first Tab offers the menu.
   await page.goto("/");
+  await expect(month).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Go to menu" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("add-food")).toBeFocused();
+
+  // A mouse reads a day by passing over it.
   await month.locator(`[data-date="${today()}"]`).hover();
   await expect(page.getByTestId("month-reading")).toContainText("kcal");
   await page.mouse.move(1300, 780);
@@ -456,9 +463,15 @@ test("desktop: menu on the left, two columns, settings beside their list; the ph
   // On a phone it is the list, or the page opened from it.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: /^Logging/ })).toBeHidden();
-  await page.getByRole("main").getByRole("link", { name: "Settings" }).click();
+  await page.locator("header").getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("link", { name: /^Logging/ })).toContainText("kg");
+  // It starts at the top, also on a short phone after scrolling another screen.
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto("/history");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeInViewport({ ratio: 1 });
   await expect(menu.getByText("Calendar", { exact: true })).toBeHidden();
   await ctx.close();
 });

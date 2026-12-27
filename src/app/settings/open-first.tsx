@@ -7,7 +7,11 @@ import { useEffect } from "react";
 export function OpenFirst({ href }: { href: string }) {
   const router = useRouter();
   useEffect(() => {
-    if (matchMedia("(min-width: 64rem)").matches) router.replace(href);
+    const wide = matchMedia("(min-width: 64rem)");
+    const open = () => { if (wide.matches) router.replace(href); };
+    open();
+    wide.addEventListener("change", open); // a tablet turned on its side
+    return () => wide.removeEventListener("change", open);
   }, [router, href]);
   return null;
 }

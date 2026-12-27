@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Arrow } from "@/app/arrow";
 import { NavigationLink } from "@/app/navigation-link";
@@ -9,9 +10,12 @@ import { SignOutButton } from "./sign-out";
 
 const GOAL: Record<string, string> = { cut: "Cut", maintain: "Maintain", bulk: "Bulk" };
 
+/** Read once per page view: at /settings both the layout and the page have the list. */
+const current = cache((supabase: SupabaseClient, profile: Profile) => Promise.all([targetFor(supabase, todayFor(profile)), whoopStatus(supabase)]));
+
 /** Every settings page with its current value. A screen of its own on a phone; beside the open page on a desktop. */
 export async function SettingsList({ supabase, profile }: { supabase: SupabaseClient; profile: Profile }) {
-  const [target, whoop] = await Promise.all([targetFor(supabase, todayFor(profile)), whoopStatus(supabase)]);
+  const [target, whoop] = await current(supabase, profile);
   const adjust = Math.abs(profile.goal_adjust_kcal);
   const groups: { href: string; label: string; value: string }[][] = [
     [

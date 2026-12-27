@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Source_Serif_4 } from "next/font/google";
+import { SkipToMenu } from "./skip-to-menu";
 import "./globals.css";
 
 // Apple devices use New York (ui-serif) and never download this.
@@ -24,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${serif.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><SkipToMenu />{children}</body>
     </html>
   );
 }

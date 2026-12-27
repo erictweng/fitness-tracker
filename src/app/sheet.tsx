@@ -67,8 +67,9 @@ export function Sheet({ title, onClose, onBack, children, ref }: { title: string
       tabIndex={-1}
       className="sheet"
       onCancel={(e) => { e.preventDefault(); close(); }}
-      // Only a press that starts outside closes it: selecting text and letting go past the edge must not lose what was typed.
+      // Only a press that starts and ends outside closes it: selecting text and letting go past the edge must not lose what was typed.
       onPointerDown={(e) => { outside.current = e.target === e.currentTarget; }}
+      onPointerUp={(e) => { if (e.target !== e.currentTarget) outside.current = false; }}
       onClick={(e) => { if (outside.current && e.target === e.currentTarget) close(); }}
     >
       <header
