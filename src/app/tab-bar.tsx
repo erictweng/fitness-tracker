@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FreshOnReturn } from "./fresh-on-return";
 import { NavigationLink } from "./navigation-link";
 
 export type Tab = "today" | "foods" | "history" | "settings";
@@ -18,7 +19,7 @@ const LABEL = "hidden lg:inline";
 function Item({ tab, href, label, active }: { tab: Tab; href: string; label: string; active: Tab }) {
   const on = tab === active;
   return (
-    <NavigationLink href={href} aria-label={label} aria-current={on ? "page" : undefined} className={`${ICON} ${on ? "text-text" : "text-muted"}`}>
+    <NavigationLink href={href} prefetch={!on} aria-label={label} aria-current={on ? "page" : undefined} className={`${ICON} ${on ? "text-text" : "text-muted"}`}>
       <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={on ? 2.2 : 1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICONS[tab]}</svg>
       <span className={LABEL}>{label}</span>
     </NavigationLink>
@@ -37,6 +38,7 @@ export function TabBar({ active, date, onAdd }: { active: Tab; date?: string; on
   const day = (tab: Tab, path: string) => (date && tab !== active ? `${path}?date=${date}` : path);
   return (
     <nav aria-label="Main" className="menu linen fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]" data-testid="tab-bar">
+      <FreshOnReturn />
       <div className="menu-items mx-auto flex max-w-md items-center px-3">
         <Item tab="today" href={day("today", "/")} label="Calendar" active={active} />
         <Item tab="foods" href={day("foods", "/foods")} label="Food" active={active} />

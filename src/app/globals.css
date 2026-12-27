@@ -265,6 +265,41 @@ select.input {
   transform: translateX(-50%);
 }
 
+/* The old day's numbers while another day loads. The delay means a day that's already loaded never flickers. */
+.day-data {
+  transition: opacity 120ms var(--ease-out);
+}
+
+[data-moving] .day-data {
+  opacity: 0.2;
+  pointer-events: none;
+  transition-delay: 100ms;
+}
+
+/* Only for waits long enough to wonder about. */
+.loading-pill {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 50;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  pointer-events: none;
+  animation: pill-in 150ms var(--ease-out) 500ms both;
+}
+
+@keyframes pill-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .sheet {
   position: fixed;
   inset: auto 0 0;
@@ -487,7 +522,8 @@ html:has(.sheet[open]) {
     color: var(--text);
   }
 
-  .toast {
+  .toast,
+  .loading-pill {
     bottom: 1.5rem;
   }
 

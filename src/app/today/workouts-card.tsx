@@ -38,7 +38,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   }
 
   return (
-    <section className="flex flex-col" data-testid="workouts">
+    <section className="day-data flex flex-col" data-testid="workouts">
       <div className="flex items-center justify-between">
         <h2 className="text-xl">Workouts</h2>
         <button type="button" className="text-btn -my-3 -mr-3 text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>

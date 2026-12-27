@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { must } from "./db";
 import { recentFoodIds, type Food } from "./domain/foods";
 
 export type MealWithItems = {
@@ -22,10 +23,10 @@ const toFood = (f: Record<string, unknown>): Food => ({
 
 const FOOD_COLS = "id, name, kcal, protein_g, fat_g, carbs_g, serving_label, serving_g, archived_at";
 
-/** Everything the add sheet needs: active foods, meals with items, recents. RLS scopes it to the caller. */
+/** Everything the add sheet and the saved-foods list need. `foods` is active ones only; `all` includes archived. RLS scopes it to the caller. */
 export async function loadPicker(supabase: SupabaseClient) {
   const [foodsRes, mealsRes, recentRes] = await Promise.all([
-    supabase.from("foods").select(FOOD_COLS).is("archived_at", null).order("name"),
+    supabase.from("foods").select(FOOD_COLS).order("name"),
     supabase
       .from("meals")
       .select(`id, name, meal_items(id, servings, foods(${FOOD_COLS}))`)
@@ -38,23 +39,21 @@ export async function loadPicker(supabase: SupabaseClient) {
       .order("logged_at", { ascending: false })
       .limit(60),
   ]);
-  const foods = (foodsRes.data ?? []).map(toFood);
+  const all = (must(foodsRes, "foods") ?? []).map(toFood);
+  const foods = all.filter((f) => !f.archived_at);
   const byId = new Map(foods.map((f) => [f.id, f]));
-  const recents = recentFoodIds(recentRes.data ?? []).map((id) => byId.get(id)).filter((f): f is Food => !!f);
-  const meals: MealWithItems[] = (mealsRes.data ?? []).map((m) => ({
+  const recents = recentFoodIds(must(recentRes, "recent foods") ?? []).map((id) => byId.get(id)).filter((f): f is Food => !!f);
+  const meals: MealWithItems[] = (must(mealsRes, "meals") ?? []).map((m) => ({
     id: m.id,
     name: m.name,
     items: ((m.meal_items ?? []) as unknown as { id: string; servings: number; foods: Record<string, unknown> }[])
       .filter((i) => i.foods)
       .map((i) => ({ id: i.id, servings: Number(i.servings), food: toFood(i.foods) })),
   }));
-  return { foods, meals, recents };
+  return { foods, meals, recents, all };
 }
 
-export async function loadAllFoods(supabase: SupabaseClient) {
-  const { data } = await supabase.from("foods").select(FOOD_COLS).order("name");
-  return (data ?? []).map(toFood);
-}
+export type FoodLibrary = Awaited<ReturnType<typeof loadPicker>>;
 
 export async function getFood(supabase: SupabaseClient, id: string): Promise<Food | null> {
   const { data } = await supabase.from("foods").select(FOOD_COLS).eq("id", id).maybeSingle();

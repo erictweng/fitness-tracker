@@ -2,15 +2,15 @@ import { loadDayRows, loadTrend } from "@/lib/history-data";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { must } from "@/lib/db";
 import { getUserContext } from "@/lib/session";
 import { targetFor, todayFor } from "@/lib/profile";
 import { isIsoDate } from "@/lib/domain/day";
 import { shouldSuggest } from "@/lib/domain/weight";
 import { latestWeighIn, loadWhoopDays, suggestionFor } from "@/lib/suggest";
 import { whoopStatus } from "@/lib/whoop/sync";
-import { TodayView } from "./today/today-view";
-import { ClearQueues } from "./clear-queues";
-import { loadPicker } from "@/lib/foods-data";
+import { TodayView } from "@/app/today/today-view";
+import { ClearQueues } from "@/app/clear-queues";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { AUTH_ERROR_COPY, isAuthErrorCode } from "@/lib/auth-errors";
 
@@ -62,9 +62,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const date = rawDate && isIsoDate(rawDate) && rawDate <= today ? rawDate : today;
 
   const trend = loadTrend(supabase, date, today); // not awaited: streams in behind the day's log
-  const [target, picker, lastWeighIn, sugg, rows, { data: workouts }, whoopDays, whoop] = await Promise.all([
+  const [target, lastWeighIn, sugg, rows, workouts, whoopDays, whoop] = await Promise.all([
     targetFor(supabase, date),
-    loadPicker(supabase),
     latestWeighIn(supabase, today),
     date === today ? suggestionFor(supabase, profile, today) : null,
     loadDayRows(supabase, date),
@@ -76,7 +75,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       .order("created_at", { ascending: true }),
     loadWhoopDays(supabase, date, date),
     whoopStatus(supabase),
-    supabase.rpc("touch_last_active"),
   ]);
 
   const suggestion =
@@ -88,6 +86,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} trend={trend} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={must(workouts, "workouts") ?? []} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} trend={trend} />
   );
 }

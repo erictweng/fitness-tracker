@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Arrow } from "@/app/arrow";
+import { useFoodLibrary } from "@/app/food-library";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { foodSummary, type Food } from "@/lib/domain/foods";
 import type { Required } from "@/lib/domain/entries";
@@ -9,7 +10,8 @@ import { deleteMeal, saveFood, saveMeal, setFoodArchived } from "./actions";
 
 type Meal = { id: string; name: string; items: { id: string; servings: number; food: Food }[] };
 
-export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals: Meal[]; required: Required }) {
+export function FoodsManager({ required }: { required: Required }) {
+  const { all: foods, meals } = useFoodLibrary();
   const [editingFood, setEditingFood] = useState<Food | "new" | null>(null);
   const [editingMeal, setEditingMeal] = useState<Meal | "new" | null>(null);
   const [showArchived, setShowArchived] = useState(false);

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { use, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { use, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useDay } from "@/app/day-nav";
 import { heatFill, OverDot } from "@/app/history/heat-square";
 import { addDays, longDate, monthOf } from "@/lib/domain/day";
 import { heatLevel, heatText, weekday } from "@/lib/domain/heatmap";
@@ -33,18 +33,17 @@ export function MonthGridLoading({ date }: { date: string }) {
  * Calories for the month on screen, the open day ringed. Tap a day to open it, or slide to read days
  * and let go on the one you want. Scrolling the page over it does nothing. A mouse reads days as it passes.
  */
-export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string; today: string; trend: Promise<Trend | null>; onRead: (text: string | null) => void; onOpen: () => void }) {
+export function MonthGrid({ date, trend, onRead, onOpen }: { date: string; trend: Promise<Trend | null>; onRead: (text: string | null) => void; onOpen: () => void }) {
   const data = use(trend);
-  const router = useRouter();
-  const [, start] = useTransition();
+  const { wanted, go } = useDay();
   const [held, setHeld] = useState<string | null>(null);
   const plot = useRef<HTMLDivElement>(null);
-  if (!data) return null;
+  if (!data) return <p className="text-sm text-warn" role="alert">Couldn&apos;t load the month. Your log is safe.</p>;
   const days = new Map(data.month.map((d) => [d.date, d]));
 
   function open(d: string) {
     onOpen();
-    if (d !== date) start(() => router.push(d === today ? "/" : `/?date=${d}`));
+    go(d);
   }
 
   /** The whole plot is the target: the day nearest the finger, or null when that day hasn't come yet. */
@@ -88,13 +87,13 @@ export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string
     plot.current!.querySelector<HTMLElement>(`button[data-date="${addDays(d, move)}"]`)?.focus();
   }
 
-  const ringed = held ?? date;
+  const ringed = held ?? wanted;
   return (
     <div
       ref={plot}
       role="group"
       aria-label={`${monthOf(date).name}, calories by day`}
-      className={`${GRID} touch-pan-y select-none`}
+      className={`${GRID} touch-pan-y select-none ${monthOf(wanted).first === monthOf(date).first ? "" : "day-data"}`}
       onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); read(e); } }}
       onPointerMove={(e) => { if (held) read(e); else hover(e); }}
       onPointerLeave={() => { if (!held) onRead(null); }}

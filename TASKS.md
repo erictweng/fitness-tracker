@@ -88,6 +88,14 @@
 - [x] agent — Linen background, light + dark following the phone; stitched heat map squares; serif titles and numbers
 - [x] agent — Cards, filled buttons and boxed fields removed; rows, hairlines and arrows; date as text that opens the picker
 - [x] agent — Fat and carbs, 7/30-day averages, meals moved to Food, five-button bar
+- [x] Eric — merged PR #10
+- [ ] Eric — try the new look on a real iPhone
+
+## Speed (2026-12-27, branch `speed`)
+- [x] agent — Audit items 1-9: preloading, instant date and ring, fewer database calls, honest load errors
+- [x] agent — 11 (no signal: wait, then open) and 13 (N/A for fat and carbs on unlogged days)
+- [ ] Eric — review and merge the speed PR, then try it on a real iPhone
+
 - [ ] Eric — try it on a real iPhone, then merge PR #10
 
 ## Settings and month grid fixes (2026-12-27, branch `fix/settings-keep-choices`)

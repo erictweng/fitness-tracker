@@ -8,7 +8,7 @@ import { MonthGrid, MonthGridLoading } from "./month-grid";
 
 type Mode = "day" | 7 | 30;
 type Target = { kcal: number; protein_g: number } | null;
-type Props = { date: string; today: string; totals: Totals; target: Target; trend: Promise<Trend | null>; more: ReactNode; children: ReactNode };
+type Props = { date: string; totals: Totals; target: Target; trend: Promise<Trend | null>; more: ReactNode; children: ReactNode };
 
 const MODES: { id: Mode; label: string }[] = [{ id: "day", label: "Day" }, { id: 7, label: "7-day avg" }, { id: 30, label: "30-day avg" }];
 
@@ -16,14 +16,14 @@ const MODES: { id: Mode; label: string }[] = [{ id: "day", label: "Day" }, { id:
  * The month at a glance, then four numbers: for the open day, or averaged over the days before it.
  * On a desktop the month stands on the left; the numbers and `more` on the right, `children` under the month.
  */
-export function DaySummary({ date, today, totals, target, trend, more, children }: Props) {
+export function DaySummary({ date, totals, target, trend, more, children }: Props) {
   const [mode, setMode] = useState<Mode>("day");
   const [reading, setReading] = useState<string | null>(null);
   return (
     <div className="columns columns-day">
       <section className="relative" aria-label="Month">
         <Suspense fallback={<MonthGridLoading date={date} />}>
-          <MonthGrid date={date} today={today} trend={trend} onRead={setReading} onOpen={() => setMode("day")} />
+          <MonthGrid date={date} trend={trend} onRead={setReading} onOpen={() => setMode("day")} />
         </Suspense>
         {/* Under the month. On a phone it stands in for the choices below while a finger is down. */}
         {reading && (
@@ -55,9 +55,11 @@ export function DaySummary({ date, today, totals, target, trend, more, children 
   );
 }
 
-const NUMBERS = "grid grid-cols-2 gap-x-8 gap-y-6";
+const NUMBERS = "day-data grid grid-cols-2 gap-x-8 gap-y-6";
 
 function DayNumbers({ t, target }: { t: Totals; target: Target }) {
+  // No target to count down from, so "0g" on a day with nothing logged would be a made-up number.
+  const eaten = (known: number, missing: number) => (t.count === 0 ? "N/A" : macroText(Math.round(known), missing, t.count));
   const kcalLeft = target ? target.kcal - t.kcal : null;
   const proteinLeft = target ? Math.round((target.protein_g - t.protein) * 10) / 10 : null;
   return (
@@ -77,8 +79,8 @@ function DayNumbers({ t, target }: { t: Totals; target: Target }) {
         share={target && target.protein_g > 0 ? t.protein / target.protein_g : null}
         testId="protein"
       />
-      <Stat label="Fat" big={macroText(Math.round(t.fat), t.missingFat, t.count)} small="eaten" testId="fat" />
-      <Stat label="Carbs" big={macroText(Math.round(t.carbs), t.missingCarbs, t.count)} small="eaten" testId="carbs" />
+      <Stat label="Fat" big={eaten(t.fat, t.missingFat)} small="eaten" testId="fat" />
+      <Stat label="Carbs" big={eaten(t.carbs, t.missingCarbs)} small="eaten" testId="carbs" />
     </section>
   );
 }
