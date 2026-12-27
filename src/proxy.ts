@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
-/** Keeps the Supabase session cookie fresh. Authorization happens in pages via getMe(). */
+/** Keeps the Supabase session cookie fresh. Proves nothing about who this is: pages do that (lib/session.ts). */
 export async function proxy(request: NextRequest) {
   const cfg = getSupabaseConfig();
   let response = NextResponse.next({ request });
@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  await supabase.auth.getSession(); // refreshes an expiring token; no network trip otherwise
   return response;
 }
 

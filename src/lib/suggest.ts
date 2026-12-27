@@ -3,23 +3,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, ageOn } from "./domain/day";
 import { suggestTargets, type Suggestion } from "./domain/targets";
 import { weightForTargets, type WeighIn } from "./domain/weight";
+import { must } from "./db";
 import type { Profile } from "./profile";
 import { averageBurn, BURN_WINDOW_DAYS, type DayRow } from "./domain/whoop";
 
 export async function loadWeighIns(supabase: SupabaseClient, from: string, to: string): Promise<WeighIn[]> {
-  const { data } = await supabase
+  const res = await supabase
     .from("weigh_ins")
     .select("log_date, weight_kg")
     .is("deleted_at", null)
     .gte("log_date", from)
     .lte("log_date", to)
     .order("log_date");
-  return (data ?? []).map((w) => ({ log_date: w.log_date, weight_kg: Number(w.weight_kg) }));
+  return (must(res, "weigh-ins") ?? []).map((w) => ({ log_date: w.log_date, weight_kg: Number(w.weight_kg) }));
 }
 
 /** Latest weigh-in at or before `to`, even if older than the loaded window. */
 export async function latestWeighIn(supabase: SupabaseClient, to: string): Promise<WeighIn | null> {
-  const { data } = await supabase
+  const res = await supabase
     .from("weigh_ins")
     .select("log_date, weight_kg")
     .is("deleted_at", null)
@@ -27,6 +28,7 @@ export async function latestWeighIn(supabase: SupabaseClient, to: string): Promi
     .order("log_date", { ascending: false })
     .limit(1)
     .maybeSingle();
+  const data = must(res, "latest weigh-in");
   return data ? { log_date: data.log_date, weight_kg: Number(data.weight_kg) } : null;
 }
 

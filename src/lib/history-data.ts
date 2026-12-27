@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EntryRow } from "@/app/today/day-log";
+import { must } from "./db";
 import type { DayEntry } from "./domain/history";
 import { heatmapDays, type HeatDay, type WorkoutRow } from "./domain/heatmap";
 import { averageOver, type Average } from "./domain/averages";
@@ -45,13 +46,13 @@ export async function loadWorkoutMinutes(supabase: SupabaseClient, from: string,
 
 /** One day's food, in the order it was logged. */
 export async function loadDayRows(supabase: SupabaseClient, date: string): Promise<EntryRow[]> {
-  const { data } = await supabase
+  const res = await supabase
     .from("entries")
     .select("id, name, meal, kcal, protein_g, fat_g, carbs_g, source, log_date, notes")
     .eq("log_date", date)
     .is("deleted_at", null)
     .order("logged_at", { ascending: true });
-  return (data ?? []).map((e) => ({ ...e, kcal: Number(e.kcal), protein_g: num(e.protein_g), fat_g: num(e.fat_g), carbs_g: num(e.carbs_g) })) as EntryRow[];
+  return (must(res, "entries") ?? []).map((e) => ({ ...e, kcal: Number(e.kcal), protein_g: num(e.protein_g), fat_g: num(e.fat_g), carbs_g: num(e.carbs_g) })) as EntryRow[];
 }
 
 export type Trend = { month: HeatDay[]; averages: Record<7 | 30, Average> };

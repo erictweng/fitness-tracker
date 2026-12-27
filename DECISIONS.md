@@ -2,6 +2,19 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-27 — Speed audit, fix items 1-9, then 11 and 13 (Eric):**
+  - Server stays in Virginia: the hosted database is there too (us-east-1, checked by its address). SETUP.md wrongly said West US.
+  - Sign-in is checked from the token's signature (`getClaims`), not a call to Supabase Auth per page. Admin still asks Auth.
+  - Neighbouring days and the other tabs load ahead. Visited screens are kept 60 s, preloaded ones 180 s; any save clears
+    them, and so does returning to the app after 30 s away. Cost: more background loads (agent's choice).
+  - The date and ring move on tap; old numbers fade until the new day is in. "Loading…" only after half a second.
+  - No signal: opening a day or tab waits and opens when signal is back, instead of the browser's error page (`signal.tsx`).
+    Next's experimental `useOffline` was rejected: it holds saves too, which would stop food being stored on the phone.
+    A full reload without signal still fails; that needs a service worker.
+  - Fat and carbs show "N/A" on a day with nothing logged. Protein keeps "0g eaten" because it counts down from a target.
+  - Ships as its own PR: PR #10 was already merged (Eric chose A, "into #10").
+  - A failed load shows "Couldn't load this", never an empty day. WHOOP reads still fail quietly.
+
 - **2026-12-26 — New look requested (Eric):** white textile background, plus a dark mode with a white textile design; simple and classy.
   Picks: 1a linen, 2a soft charcoal linen for dark, 3a follow the phone's setting.
   Also: fewer boxes, widgets and buttons; text and arrows like Nineteenth; the date is only text ("← December 26th, 2026").
