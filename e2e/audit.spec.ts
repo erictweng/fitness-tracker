@@ -29,7 +29,7 @@ test("export includes every row past Supabase's 1,000-row page", async ({ browse
     id: crypto.randomUUID(), user_id: uid, log_date: "2026-10-01", meal: "lunch", name: `bulk ${i}`, kcal: 1, protein_g: 1, source: "app",
   }));
   for (let i = 0; i < rows.length; i += 500) expect((await admin.from("entries").insert(rows.slice(i, i + 500))).error).toBeNull();
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
   const lines = strFromU8(files["entries.csv"]).trim().split("\r\n");
@@ -84,7 +84,7 @@ test("deleting the account clears every queue on the phone", async ({ browser })
   const ctx = await browser.newContext({ timezoneId: LA });
   const page = await ctx.newPage();
   await signIn(page, U);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.evaluate((k) => { localStorage.setItem(k, "[]"); localStorage.setItem("ft-queue-v1:someone-else", "[]"); localStorage.setItem("unrelated", "keep"); }, `ft-queue-v1:${uid}`);
   await page.getByRole("button", { name: "Delete account…" }).click();
   await page.getByLabel("Type delete to confirm").fill("delete");

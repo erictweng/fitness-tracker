@@ -9,7 +9,7 @@ function NavigationStatus() {
   return (
     <span
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-full border border-border bg-surface px-3 py-1 text-sm text-text shadow"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-full border border-border bg-surface px-3 py-1 text-sm text-text shadow"
     >
       Loading…
     </span>

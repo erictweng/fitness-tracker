@@ -28,7 +28,6 @@ export async function WhoopSettings({ supabase, result }: { supabase: SupabaseCl
   const message = result ? RESULT[result] : null;
   return (
     <section id="whoop" className="card flex flex-col gap-3" data-testid="whoop-settings">
-      <h2 className="font-semibold">WHOOP</h2>
       {message && (
         <p role="status" className={`text-sm ${result === "connected" ? "" : "text-warn"}`} data-testid="whoop-result">{message}</p>
       )}

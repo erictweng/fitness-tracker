@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { MiniHeatmap, MiniHeatmapLoading } from "./today/mini-heatmap";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -104,6 +106,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} weight={weight} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={workouts ?? []} picker={picker} weight={weight} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} openAdd={sp.add === "1"} heat={date === today ? <Suspense fallback={<MiniHeatmapLoading />}><MiniHeatmap supabase={supabase} today={today} /></Suspense> : null} />
   );
 }

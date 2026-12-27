@@ -2,6 +2,7 @@
 
 /* All look-and-feel lives in these tokens so a later design pass is CSS-only. */
 :root {
+  color-scheme: dark; /* native date pickers, selects and checkboxes draw for a dark page */
   --bg: #0b0d10;
   --surface: #151920;
   --border: #262c36;
@@ -11,6 +12,8 @@
   --warn: #f59e0b;
   --danger: #f87171;
   --radius: 14px;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -51,6 +54,16 @@ body {
   color: #06210f;
 }
 
+.btn,
+.press {
+  transition: transform 120ms var(--ease-out);
+}
+
+.btn:not(:disabled):active,
+.press:active {
+  transform: scale(0.97);
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text);
@@ -65,4 +78,114 @@ body {
   border: 1px solid var(--border);
   color: var(--text);
   width: 100%;
+}
+
+/* Screens with the bottom tab bar. */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* Text and icon buttons with a full 44px touch area. */
+.text-btn,
+.icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.text-btn {
+  padding-inline: 0.75rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+}
+
+.check input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.toast {
+  position: fixed;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 2rem);
+  max-width: 28rem;
+  padding-block: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 28rem;
+  max-height: 88dvh;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  outline: none;
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in 250ms var(--ease-out);
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  animation: fade-in 250ms var(--ease-out);
+  transition: opacity 200ms var(--ease-in);
+}
+
+.sheet[data-closing]::backdrop {
+  opacity: 0;
+}
+
+html:has(.sheet[open]) {
+  overflow: hidden;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

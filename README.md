@@ -13,6 +13,7 @@ protein against your own targets (cut / maintain / bulk). Every log is private.
 ## What it does
 - **Today:** calories and protein left / eaten / target, fat and carbs (blank values show as
   "unknown", never 0), entries grouped by meal, edit and delete with Undo. Day ends at 3 AM by default.
+- **Getting around:** bottom bar with Today, History, +, Foods and Settings; a mini heat map leads Today.
 - **Logging:** quick add, saved foods (by serving or grams), saved meals, optional notes (≤ 280 chars).
   Past entries keep their numbers even if the saved food changes later.
 - **No signal:** new entries are kept on the phone under "Waiting to sync" and upload once when

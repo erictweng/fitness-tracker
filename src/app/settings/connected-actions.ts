@@ -10,5 +10,5 @@ export async function disconnectApp(form: FormData) {
   const { supabase } = await requireUser();
   const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
   if (error) console.error("revoke grant failed", error.code, error.status);
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 }

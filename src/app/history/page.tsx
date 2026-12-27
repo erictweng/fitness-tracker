@@ -1,4 +1,6 @@
 import { NavigationLink } from "@/app/navigation-link";
+import { PageHeader } from "@/app/page-header";
+import { TabBar } from "@/app/tab-bar";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -36,11 +38,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
   const pastDays = range - 1;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 p-5 pb-16">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">History</h1>
-        <NavigationLink className="btn btn-ghost" href="/">Done</NavigationLink>
-      </header>
+    <main className="page">
+      <PageHeader title="History" />
       <Heatmap days={heat} />
       <nav className="grid grid-cols-2 gap-2" aria-label="Range">
         {[7, 30].map((r) => (
@@ -71,12 +70,14 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
         </div>
         <p className="col-span-2 text-xs text-muted" data-testid="days-logged">
           {avg.days} of the last {pastDays} days logged · averages skip missed days and today
+          {avg.proteinSkipped > 0 && ` · protein also skips ${avg.proteinSkipped} with blanks`}
         </p>
       </section>
 
-      <BarChart days={days} value={(d) => d.kcal} target={(d) => d.targetKcal} unit="kcal" label="Calories vs target" testId="history-kcal" />
-      <BarChart days={days} value={(d) => d.protein} target={(d) => d.targetProtein} unit="g" label="Protein vs target (g)" testId="history-protein" />
-      <WeightChart days={days} toUnit={(kg) => toDisplayWeight(kg, u)} unit={u} />
+      <BarChart days={days} value={(d) => d.kcal} target={(d) => d.targetKcal} kind="limit" unit="kcal" label="Calories vs target" testId="history-kcal" />
+      <BarChart days={days} value={(d) => d.protein} target={(d) => d.targetProtein} kind="goal" unit="g" label="Protein vs target (g)" testId="history-protein" />
+      <WeightChart days={days} toUnit={(kg) => toDisplayWeight(kg, u)} unit={u} testId="history-weight" empty="Not enough weigh-ins in this range for a trend." />
+      <TabBar active="history" />
     </main>
   );
 }

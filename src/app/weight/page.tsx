@@ -1,4 +1,5 @@
-import { NavigationLink } from "@/app/navigation-link";
+import { PageHeader } from "@/app/page-header";
+import { TabBar } from "@/app/tab-bar";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -19,15 +20,13 @@ export default async function WeightPage() {
   // Start the chart at the first weigh-in (at least a week, at most 30 days) so a new user's dots aren't squeezed to one edge.
   const first = weighIns.find((w) => w.log_date >= from)?.log_date ?? today;
   const start = [first, addDays(today, -6)].sort()[0];
-  const points = series(weighIns, start, today);
+  const points = series(weighIns, start, today).map((p) => ({ date: p.date, weightKg: p.kg, avgKg: p.avgKg }));
   const recent = [...weighIns].reverse().slice(0, 30);
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 p-5 pb-16">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Weight</h1>
-        <NavigationLink className="btn btn-ghost" href="/">Done</NavigationLink>
-      </header>
+    <main className="page">
+      <PageHeader title="Weight" back={{ href: "/", label: "Today" }} />
       <WeightView unit={profile.weight_unit} today={today} points={points} recent={recent} />
+      <TabBar active="today" />
     </main>
   );
 }

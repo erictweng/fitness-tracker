@@ -37,7 +37,7 @@ export function RemoveUserForm({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <button type="button" className="self-start text-sm text-danger" onClick={() => setOpen(true)} aria-label={`Remove ${email}`}>
+      <button type="button" className="text-btn -ml-3 self-start text-sm text-danger" onClick={() => setOpen(true)} aria-label={`Remove ${email}`}>
         Remove
       </button>
     );

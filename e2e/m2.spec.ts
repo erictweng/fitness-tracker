@@ -115,7 +115,8 @@ test("saved foods & meals: 3-tap re-log, grams, history snapshot, meals, archive
   await expect(page.getByTestId("manage-foods")).not.toContainText("Rice");
   await page.goto("/");
   await page.getByTestId("add-food").click();
-  await expect(page.getByTestId("saved-foods")).not.toContainText("Rice");
+  await expect(page.getByTestId("food-option").filter({ hasText: "Greek yogurt" })).toHaveCount(1); // once, not under Recent and Saved
+  await expect(page.getByTestId("food-option").filter({ hasText: "Rice" })).toHaveCount(0);
   await expect(page.getByTestId("recents")).not.toContainText("Rice");
   await page.getByTestId("meals").getByRole("button", { name: /Usual breakfast/ }).click();
   await expect(page.getByTestId("meal-confirm")).toContainText("(archived)");

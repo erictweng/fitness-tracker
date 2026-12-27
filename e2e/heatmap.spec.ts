@@ -118,5 +118,9 @@ test("heat map screenshots", async ({ browser }) => {
     await map.getByRole("button", { name: m, exact: true }).click();
     await map.screenshot({ path: `${dir}/heatmap-${m.toLowerCase()}.png` });
   }
+  await page.setViewportSize({ width: 390, height: 1180 });
+  await page.goto("/");
+  await page.getByTestId("mini-heatmap").waitFor();
+  await page.screenshot({ path: `${dir}/today-full.png` });
   await ctx.close();
 });

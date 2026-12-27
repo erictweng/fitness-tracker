@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { NavigationLink } from "@/app/navigation-link";
 import { heatLevel, heatText, type HeatDay, type HeatLevel, type HeatMetric } from "@/lib/domain/heatmap";
+import { heatFill, OverDot } from "./heat-square";
 
 const METRICS: { id: HeatMetric; label: string }[] = [
   { id: "kcal", label: "Calories" },
@@ -17,13 +18,6 @@ const LEGEND: Record<HeatMetric, [string, string]> = {
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LEVELS: HeatLevel[] = [1, 2, 3, 4];
-
-function fill(level: HeatLevel): string {
-  if (level === "over") return "var(--warn)";
-  if (level === "plain") return "var(--muted)";
-  if (level === 0) return "var(--border)";
-  return `color-mix(in srgb, var(--accent) ${[28, 50, 74, 100][level - 1]}%, var(--surface))`;
-}
 
 const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 
@@ -48,6 +42,19 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
     cells.current[next]?.focus();
   }
 
+  /** The whole plot is the touch target: pick the square nearest the finger, and keep following it. */
+  function scrub(e: PointerEvent<HTMLDivElement>) {
+    if (e.type === "pointermove" && e.buttons === 0) return;
+    const a = cells.current[0]?.getBoundingClientRect();
+    const b = cells.current[7]?.getBoundingClientRect();
+    const down = cells.current[1]?.getBoundingClientRect();
+    if (!a || !b || !down) return;
+    const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+    const col = clamp(Math.round((e.clientX - a.left - a.width / 2) / (b.left - a.left)), weeks.length - 1);
+    const row = clamp(Math.round((e.clientY - a.top - a.height / 2) / (down.top - a.top)), 6);
+    setSelected(Math.min(col * 7 + row, last));
+  }
+
   const day = days[selected];
   return (
     <section className="card flex flex-col gap-3" aria-labelledby="heatmap-title" data-testid="heatmap">
@@ -67,15 +74,15 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
       </div>
 
       <div className="flex gap-[3px]">
-        <div className="flex w-7 shrink-0 flex-col gap-[3px] pt-4 text-[10px] text-muted" aria-hidden>
+        <div className="flex w-7 shrink-0 flex-col gap-[3px] pt-4 text-[11px] text-muted" aria-hidden>
           {WEEKDAYS.map((w, r) => (
             <span key={w} className="flex flex-1 items-center">{r % 2 === 1 ? w.slice(0, 3) : ""}</span>
           ))}
         </div>
-        <div className="flex min-w-0 flex-1 gap-[3px]" role="group" aria-label="Days, use arrow keys to move">
+        <div className="flex min-w-0 flex-1 touch-pan-y select-none gap-[3px]" role="group" aria-label="Days, use arrow keys to move" onPointerDown={scrub} onPointerMove={scrub} data-testid="heat-plot">
           {weeks.map((week, c) => (
             <div key={week[0].date} className="flex min-w-0 flex-1 flex-col gap-[3px]">
-              <span className="h-[13px] overflow-visible whitespace-nowrap text-[10px] leading-[13px] text-muted" aria-hidden>
+              <span className="h-[13px] overflow-visible whitespace-nowrap text-[11px] leading-[13px] text-muted" aria-hidden>
                 {/* Skip the first column's label when the next column starts a new month, so they don't collide. */}
                 {(c === 0 ? !weeks[1] || month(weeks[1][0].date) === month(week[0].date) : month(week[0].date) !== month(weeks[c - 1][0].date))
                   ? month(week[0].date)
@@ -97,9 +104,11 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
                     data-testid="heat-cell"
                     data-date={d.date}
                     data-level={level}
-                    className={`aspect-square w-full rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
-                    style={{ background: fill(level) }}
-                  />
+                    className={`flex aspect-square w-full items-center justify-center rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
+                    style={{ background: heatFill(level) }}
+                  >
+                    {level === "over" && <OverDot />}
+                  </button>
                 );
               })}
             </div>
@@ -110,11 +119,11 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" data-testid="heat-legend">
         <span className="flex items-center gap-1">
           {LEGEND[metric][0]}
-          {LEVELS.map((l) => <span key={l} className="size-3 rounded-[3px]" style={{ background: fill(l) }} />)}
+          {LEVELS.map((l) => <span key={l} className="size-3 rounded-[3px]" style={{ background: heatFill(l) }} />)}
           {LEGEND[metric][1]}
         </span>
         {metric === "kcal" && (
-          <span className="flex items-center gap-1"><span className="size-3 rounded-[3px]" style={{ background: fill("over") }} />Over</span>
+          <span className="flex items-center gap-1"><span className="flex size-3 items-center justify-center rounded-[3px]" style={{ background: heatFill("over") }}><OverDot /></span>Over</span>
         )}
       </div>
 

@@ -36,9 +36,9 @@ function whoopData(today: string) {
 }
 
 async function connect(page: Page) {
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-connect").click();
-  await page.waitForURL(/\/settings\?whoop=/);
+  await page.waitForURL(/\/settings\/whoop\?whoop=/);
 }
 
 test("connect WHOOP: tokens stored encrypted, last days imported, Today shows burned and eaten − burned", async ({ page }) => {
@@ -88,7 +88,7 @@ test("re-sync fills in newly scored numbers without duplicating; deleted WHOOP w
   d.cycles[1] = { ...d.cycles[1], score: { kilojoule: 6276 } };
   await fake("/__config", d);
   await signIn(page, W);
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-sync").click();
   await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
   await page.goto("/");
@@ -101,7 +101,7 @@ test("re-sync fills in newly scored numbers without duplicating; deleted WHOOP w
   await page.getByRole("dialog", { name: "Edit workout" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("workout")).toHaveCount(1);
   await page.waitForTimeout(500);
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-sync").click();
   await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
   await page.goto("/");
@@ -114,7 +114,7 @@ test("expired access token is refreshed, and the rotated refresh token is the on
   await fake("/__config", { expiresIn: 60 }); // < 2 min left → every sync refreshes
   await signIn(page, W);
   // Reconnect so the stored token expires in 60 s.
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-disconnect").click();
   await expect(page.getByTestId("whoop-connect")).toBeVisible();
   await connect(page);
@@ -136,7 +136,7 @@ test("expired access token is refreshed, and the rotated refresh token is the on
 test("a revoked WHOOP shows a reconnect message instead of failing silently", async ({ page }) => {
   await fake("/__config", { access: null, refresh: null, expiresIn: 3600 }); // WHOOP side forgot us
   await signIn(page, W);
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-sync").click();
   await expect(page.getByTestId("whoop-sync-msg")).toHaveText("WHOOP access stopped working. Reconnect.");
   await page.reload();
@@ -169,7 +169,7 @@ test("disconnect revokes at WHOOP and deletes the stored tokens; history stays",
   await page.goto(`/?date=${addDays(serverToday(), -1)}`);
   await expect(page.getByTestId("whoop-burned")).toHaveText("Burned 2,500 kcal");
   // Export includes the WHOOP days and workouts, never tokens.
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
   const days = strFromU8(files["whoop_days.csv"]);
@@ -187,6 +187,6 @@ test("WHOOP data is private: another user sees none of it", async ({ page }) => 
   await expect(page.getByTestId("energy")).toHaveCount(0);
   await page.goto(`/?date=${addDays(serverToday(), -1)}`);
   await expect(page.getByTestId("energy")).toHaveCount(0);
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await expect(page.getByTestId("whoop-connect")).toBeVisible();
 });

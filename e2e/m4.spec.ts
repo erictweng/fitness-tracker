@@ -101,7 +101,7 @@ test("history: 7/30-day averages skip missed days and today; bars and target lin
   const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page).toHaveURL(/\/history$/);
   // 7 days: logged past days = -1 (1800/150) and -3 (2400/170) → avg 2100 kcal, 160 g; vs target 2000 → +100
   await expect(page.getByTestId("avg-kcal")).toHaveText("2100");
@@ -131,7 +131,7 @@ test("export: zip of only my own CSVs", async ({ browser }) => {
   const ctx = await browser.newContext({ timezoneId: LA, acceptDownloads: true });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-link").click()]);
   expect(download.suggestedFilename()).toMatch(/^fitness-export-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
@@ -160,7 +160,7 @@ test("delete account: typed confirmation, everything gone, signed out", async ({
   const ctx = await browser.newContext({ timezoneId: LA });
   const page = await ctx.newPage();
   await signIn(page, H);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "Delete account…" }).click();
   const form = page.getByTestId("delete-account");
   await form.getByLabel("Type delete to confirm").fill("nope");

@@ -141,14 +141,19 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
 
   // Settings: midnight day end, carbs required, protein 2 g/kg
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: /^Logging/ }).click();
   await page.getByLabel("Day ends at").selectOption("0");
   await page.getByLabel("Carbs").check();
+  await page.getByRole("button", { name: "Save logging" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goto("/settings/goal");
   await page.getByLabel("Protein rule").selectOption("per_kg");
   await page.getByLabel("Amount").fill("2");
-  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByRole("button", { name: "Save goal" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goto("/settings/targets");
   await expect(page.getByTestId("suggested")).toContainText("120 g protein");
-  await page.getByRole("link", { name: "Done" }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
 
   const sheet = await addFood(page, { name: "Oats", kcal: "300", protein: "10" });
   await expect(sheet.getByText("Required.")).toBeVisible(); // carbs now required

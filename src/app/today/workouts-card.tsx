@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { Sheet, type SheetHandle } from "@/app/sheet";
 import { parseWorkout, burned } from "@/lib/domain/workouts";
 import { NOTES_MAX } from "@/lib/domain/entries";
 import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions";
@@ -38,8 +39,8 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   return (
     <section className="card flex flex-col gap-2" data-testid="workouts">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Workouts</h2>
-        <button type="button" className="text-sm font-semibold text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
+        <h2 className="font-semibold">Workouts</h2>
+        <button type="button" className="text-btn -my-3 -mr-3 text-sm font-semibold text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
       </div>
       {visible.length === 0 ? (
         <p className="text-sm text-muted">None logged.</p>
@@ -48,7 +49,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
           <ul className="flex flex-col gap-1">
             {visible.map((w) => (
               <li key={w.id}>
-                <button type="button" className="flex w-full items-center justify-between py-1 text-left" onClick={() => setSheet(w)} data-testid="workout">
+                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 text-left" onClick={() => setSheet(w)} data-testid="workout">
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{w.type}</span>
                     <span className="text-xs text-muted">
@@ -76,9 +77,9 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
         />
       )}
       {undo && (
-        <div role="status" className="card fixed bottom-28 left-1/2 z-20 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between" data-testid="workout-undo">
+        <div role="status" className="card toast" data-testid="workout-undo">
           <span className="truncate">Deleted {undo.type}</span>
-          <button type="button" className="font-semibold text-accent" onClick={undoRemove}>Undo</button>
+          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={undoRemove}>Undo</button>
         </div>
       )}
     </section>
@@ -86,6 +87,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
 }
 
 function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRow | null; date: string; onClose: () => void; onDelete?: () => void }) {
+  const sheet = useRef<SheetHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -102,7 +104,7 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
     start(async () => {
       try {
         const r = await saveWorkout(fd);
-        if (r.ok) onClose();
+        if (r.ok) sheet.current?.close();
         else { setErrors(r.errors ?? {}); setMessage(r.message ?? null); }
       } catch {
         setMessage("You're offline. Workouts need a connection.");
@@ -119,13 +121,9 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
   );
 
   return (
-    <div className="fixed inset-0 z-10 flex items-end justify-center bg-black/60" onClick={onClose}>
-      <form role="dialog" aria-label={initial ? "Edit workout" : "Add workout"} className="card m-0 flex w-full max-w-md flex-col gap-3 rounded-b-none" onClick={(e) => e.stopPropagation()} onSubmit={onSubmit}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{initial ? "Edit workout" : "Add workout"}</h2>
-          <button type="button" className="text-muted" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        {field("type", "Type", { defaultValue: initial?.type ?? "", placeholder: "Push day, 5k run…", maxLength: 60, autoFocus: !initial })}
+    <Sheet ref={sheet} title={initial ? "Edit workout" : "Add workout"} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={onSubmit}>
+        {field("type", "Type", { defaultValue: initial?.type ?? "", placeholder: "Push day, 5k run…", maxLength: 60, "data-autofocus": initial ? undefined : "" } as React.InputHTMLAttributes<HTMLInputElement>)}
         <div className="grid grid-cols-2 gap-2">
           {field("minutes", "Minutes", { defaultValue: initial?.minutes ?? "", inputMode: "numeric" })}
           {field("kcal", "Calories burned (optional)", { defaultValue: initial?.kcal ?? "", inputMode: "numeric" })}
@@ -141,6 +139,6 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
           <button type="submit" className="btn flex-1" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }

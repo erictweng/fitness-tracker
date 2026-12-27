@@ -10,7 +10,6 @@ export async function ConnectedApps({ supabase }: { supabase: SupabaseClient }) 
   const { data: grants, error } = await supabase.auth.oauth.listGrants();
   return (
     <section className="card flex flex-col gap-3" data-testid="connected-apps">
-      <h2 className="font-semibold">Claude</h2>
       <p className="text-sm text-muted">
         Tell Claude what you ate and it logs it here. In Claude: Settings → Connectors → Add custom connector, paste this URL,
         then sign in and allow.

@@ -64,7 +64,9 @@ test("phone screenshots", async ({ browser }) => {
   await page.goto("/history");
   await page.screenshot({ path: `${dir}/8-history.png`, fullPage: true });
   await page.goto("/settings");
-  await page.screenshot({ path: `${dir}/6-settings.png`, fullPage: true });
+  await page.screenshot({ path: `${dir}/6-settings.png` });
+  await page.goto("/settings/goal");
+  await page.screenshot({ path: `${dir}/6b-settings-goal.png`, fullPage: true });
   await page.goto("/");
   await page.context().setOffline(true);
   await page.getByTestId("add-food").click();
@@ -116,7 +118,7 @@ test("phone screenshots", async ({ browser }) => {
   await page.goto(auth.toString());
   await page.getByTestId("consent-blocked").waitFor();
   await page.screenshot({ path: `${dir}/13-consent-blocked.png` });
-  await page.goto("/settings");
+  await page.goto("/settings/claude");
   await page.getByTestId("connected-apps").scrollIntoViewIfNeeded();
   await page.getByTestId("connected-apps").screenshot({ path: `${dir}/12-settings-claude.png` });
   await ctx.close();
@@ -142,7 +144,7 @@ test("phone screenshots: WHOOP", async ({ browser }) => {
   const page = await ctx.newPage();
   await signIn(page, "wes@e2e.test");
   await onboard(page);
-  await page.goto("/settings");
+  await page.goto("/settings/whoop");
   await page.getByTestId("whoop-settings").screenshot({ path: `${dir}/14-whoop-connect.png` });
   await page.getByTestId("whoop-connect").click();
   await page.waitForURL(/whoop=connected/);

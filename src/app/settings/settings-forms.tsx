@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { saveSettings, saveTargets, type SettingsState } from "./actions";
+import { NavigationLink } from "@/app/navigation-link";
+import { saveGoal, saveLogging, saveTargets, type SettingsState } from "./actions";
 import type { Suggestion } from "@/lib/domain/targets";
 import { cmToFtIn } from "@/lib/domain/units";
 
@@ -24,7 +25,7 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
             Suggested: {suggestion.kcal} kcal · {suggestion.proteinG} g protein
             {suggestion.flooredAtBmr && " (raised to your resting burn)"}
           </span>
-          <button type="button" className="text-accent" onClick={() => { setKcal(String(suggestion.kcal)); setProtein(String(suggestion.proteinG)); }}>
+          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => { setKcal(String(suggestion.kcal)); setProtein(String(suggestion.proteinG)); }}>
             Use
           </button>
         </div>
@@ -47,8 +48,8 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
   );
 }
 
-export function SettingsForm({ profile }: { profile: ProfileView }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, null);
+export function GoalForm({ profile }: { profile: ProfileView }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveGoal, null);
   const [goal, setGoal] = useState(profile.goal);
   const [heightUnit, setHeightUnit] = useState(profile.height_unit);
   const [rule, setRule] = useState(profile.protein_rule);
@@ -67,10 +68,10 @@ export function SettingsForm({ profile }: { profile: ProfileView }) {
         <label className="flex flex-col gap-1 text-sm">{goal === "cut" ? "Daily deficit (kcal)" : "Daily surplus (kcal)"}
           <input
             name="goal_adjust_kcal" className="input" inputMode="numeric"
-            defaultValue={goal === profile.goal ? profile.goal_adjust_kcal : goal === "cut" ? -500 : 250}
+            defaultValue={goal === profile.goal ? Math.abs(profile.goal_adjust_kcal) : goal === "cut" ? 500 : 250}
             key={goal}
           />
-          <span className="text-xs text-muted">{goal === "cut" ? "Negative number, e.g. −250, −500, −750" : "e.g. 250 or 500"}</span>
+          <span className="text-xs text-muted">{goal === "cut" ? "How far below your burn, e.g. 500" : "How far above your burn, e.g. 250"}</span>
           {err("goal_adjust_kcal")}
         </label>
       )}
@@ -85,24 +86,6 @@ export function SettingsForm({ profile }: { profile: ProfileView }) {
           {err("protein_value")}
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-sm">Weight unit
-          <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>
-            <option value="lb">lb</option><option value="kg">kg</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">Day ends at
-          <select name="day_end_hour" className="input" defaultValue={profile.day_end_hour}>
-            {[0, 1, 2, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{h === 0 ? "Midnight" : `${h} AM`}</option>)}
-          </select>
-        </label>
-      </div>
-      <fieldset className="flex flex-col gap-2 text-sm">
-        <legend className="mb-1 text-muted">Required when logging (calories always are)</legend>
-        <label className="flex items-center gap-2"><input type="checkbox" name="require_protein" defaultChecked={profile.require_protein} /> Protein</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="require_fat" defaultChecked={profile.require_fat} /> Fat</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="require_carbs" defaultChecked={profile.require_carbs} /> Carbs</label>
-      </fieldset>
       <label className="flex flex-col gap-1 text-sm">Activity
         <select name="activity_level" className="input" defaultValue={profile.activity_level ?? "light"}>
           <option value="sedentary">Sedentary</option><option value="light">Light</option>
@@ -139,7 +122,37 @@ export function SettingsForm({ profile }: { profile: ProfileView }) {
         {err("height")}
       </div>
       {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
-      <button className="btn" type="submit" disabled={pending}>Save settings</button>
+      {state?.ok && <NavigationLink className="text-btn -ml-3 self-start font-semibold text-accent" href="/settings/targets">Check daily targets ›</NavigationLink>}
+      <button className="btn" type="submit" disabled={pending}>Save goal</button>
+    </form>
+  );
+}
+
+export function LoggingForm({ profile }: { profile: ProfileView }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveLogging, null);
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-sm">Weight unit
+          <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>
+            <option value="lb">lb</option><option value="kg">kg</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">Day ends at
+          <select name="day_end_hour" className="input" defaultValue={profile.day_end_hour}>
+            {[0, 1, 2, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{h === 0 ? "Midnight" : `${h} AM`}</option>)}
+          </select>
+        </label>
+      </div>
+      <fieldset className="flex flex-col text-sm">
+        <legend className="mb-1 text-muted">Required when logging (calories always are)</legend>
+        <label className="check text-base"><input type="checkbox" name="require_protein" defaultChecked={profile.require_protein} /> Protein</label>
+        <label className="check text-base"><input type="checkbox" name="require_fat" defaultChecked={profile.require_fat} /> Fat</label>
+        <label className="check text-base"><input type="checkbox" name="require_carbs" defaultChecked={profile.require_carbs} /> Carbs</label>
+      </fieldset>
+      {state?.errors && <p role="alert" className="text-sm text-warn">{Object.values(state.errors)[0]}</p>}
+      {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
+      <button className="btn" type="submit" disabled={pending}>Save logging</button>
     </form>
   );
 }

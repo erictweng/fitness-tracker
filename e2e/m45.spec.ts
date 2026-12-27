@@ -209,7 +209,7 @@ test("disconnecting in Settings stops Claude on the next call", async ({ browser
   const claude = await mcp(token);
   expect((await call(claude, "get_day")).error).toBeNull();
 
-  await page.goto("/settings");
+  await page.goto("/settings/claude");
   await expect(page.getByTestId("mcp-url")).toHaveText(MCP);
   await expect(page.getByTestId("connected-app").first()).toContainText("Claude");
   for (let i = await page.getByTestId("connected-app").count(); i > 0; i--) {

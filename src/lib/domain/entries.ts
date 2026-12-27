@@ -1,17 +1,18 @@
 export type Macros = { kcal: number; protein_g: number | null; fat_g: number | null; carbs_g: number | null };
 export type EntryLike = Macros & { deleted_at?: string | null };
 
-/** Fat/carbs sum only the entries that have a value; `missingFat`/`missingCarbs` count the rest (unknown ≠ 0). */
-export type Totals = { kcal: number; protein: number; fat: number; carbs: number; count: number; missingFat: number; missingCarbs: number };
+/** Macros sum only the entries that have a value; `missing…` counts the rest (unknown ≠ 0). */
+export type Totals = { kcal: number; protein: number; fat: number; carbs: number; count: number; missingProtein: number; missingFat: number; missingCarbs: number };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function totals(entries: EntryLike[]): Totals {
-  const t = { kcal: 0, protein: 0, fat: 0, carbs: 0, count: 0, missingFat: 0, missingCarbs: 0 };
+  const t = { kcal: 0, protein: 0, fat: 0, carbs: 0, count: 0, missingProtein: 0, missingFat: 0, missingCarbs: 0 };
   for (const e of entries) {
     if (e.deleted_at) continue;
     t.kcal += Number(e.kcal);
-    t.protein += Number(e.protein_g ?? 0);
+    if (e.protein_g === null || e.protein_g === undefined) t.missingProtein += 1;
+    else t.protein += Number(e.protein_g);
     if (e.fat_g === null || e.fat_g === undefined) t.missingFat += 1;
     else t.fat += Number(e.fat_g);
     if (e.carbs_g === null || e.carbs_g === undefined) t.missingCarbs += 1;
@@ -19,6 +20,12 @@ export function totals(entries: EntryLike[]): Totals {
     t.count += 1;
   }
   return { ...t, kcal: Math.round(t.kcal), protein: r1(t.protein), fat: r1(t.fat), carbs: r1(t.carbs) };
+}
+
+/** "30g", "30g + 2 unknown", or "not entered" when no entry has a value. */
+export function macroText(known: number, missing: number, count: number): string {
+  if (count > 0 && missing === count) return "not entered";
+  return missing > 0 ? `${known}g + ${missing} unknown` : `${known}g`;
 }
 
 export type Required = { protein: boolean; fat: boolean; carbs: boolean };

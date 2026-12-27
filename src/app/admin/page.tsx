@@ -29,7 +29,7 @@ export default async function AdminPage() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Admin</h1>
-        <Link className="btn btn-ghost" href="/">Back</Link>
+        <Link className="btn btn-ghost" href="/settings">Back</Link>
       </header>
       <p className="text-sm text-muted">
         You can manage who gets in. You can&apos;t see anyone&apos;s food or weight.
@@ -45,7 +45,7 @@ export default async function AdminPage() {
                 <span className="truncate">{i.email}</span>
                 <form action={revokeAction}>
                   <input type="hidden" name="email" value={i.email} />
-                  <button className="text-sm text-danger" type="submit">Revoke</button>
+                  <button className="text-btn -mr-3 text-sm text-danger" type="submit">Revoke</button>
                 </form>
               </li>
             ))}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { Sheet, type SheetHandle } from "@/app/sheet";
 import { foodSummary, type Food } from "@/lib/domain/foods";
 import type { Required } from "@/lib/domain/entries";
 import { deleteMeal, saveFood, saveMeal, setFoodArchived } from "./actions";
@@ -20,33 +21,33 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
       <section className="card flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Saved foods</h2>
-          <button type="button" className="text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
+          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
         </div>
         {active.length === 0 && <p className="text-sm text-muted">None yet.</p>}
         <ul className="flex flex-col divide-y divide-border" data-testid="manage-foods">
           {active.map((f) => (
-            <li key={f.id} className="flex items-center justify-between gap-2 py-2">
-              <button type="button" className="flex flex-col text-left" onClick={() => setEditingFood(f)}>
+            <li key={f.id} className="flex items-center justify-between gap-2">
+              <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left" onClick={() => setEditingFood(f)}>
                 <span className="font-medium">{f.name}</span>
                 <span className="text-xs text-muted">{foodSummary(f)}</span>
               </button>
-              <button type="button" className="text-sm text-muted" onClick={() => start(async () => { await setFoodArchived(f.id, true); })}>
+              <button type="button" className="text-btn -mr-3 text-sm text-muted" onClick={() => start(async () => { await setFoodArchived(f.id, true); })}>
                 Archive
               </button>
             </li>
           ))}
         </ul>
         {archived.length > 0 && (
-          <button type="button" className="text-left text-sm text-muted" onClick={() => setShowArchived(!showArchived)}>
+          <button type="button" className="text-btn -ml-3 self-start text-sm text-muted" onClick={() => setShowArchived(!showArchived)}>
             {showArchived ? "Hide" : "Show"} archived ({archived.length})
           </button>
         )}
         {showArchived && (
           <ul className="flex flex-col divide-y divide-border">
             {archived.map((f) => (
-              <li key={f.id} className="flex items-center justify-between py-2 text-muted">
+              <li key={f.id} className="flex items-center justify-between text-muted">
                 <span>{f.name}</span>
-                <button type="button" className="text-sm text-accent" onClick={() => start(async () => { await setFoodArchived(f.id, false); })}>
+                <button type="button" className="text-btn -mr-3 text-sm text-accent" onClick={() => start(async () => { await setFoodArchived(f.id, false); })}>
                   Restore
                 </button>
               </li>
@@ -58,13 +59,13 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
       <section className="card flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Meals</h2>
-          <button type="button" className="text-accent" onClick={() => setEditingMeal("new")} disabled={!active.length}>+ New meal</button>
+          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => setEditingMeal("new")} disabled={!active.length}>+ New meal</button>
         </div>
         {meals.length === 0 && <p className="text-sm text-muted">Save combos you eat often, like a usual breakfast, and log them in one tap.</p>}
         <ul className="flex flex-col divide-y divide-border" data-testid="manage-meals">
           {meals.map((m) => (
-            <li key={m.id} className="py-2">
-              <button type="button" className="flex w-full flex-col text-left" onClick={() => setEditingMeal(m)}>
+            <li key={m.id}>
+              <button type="button" className="flex min-h-14 w-full flex-col justify-center text-left" onClick={() => setEditingMeal(m)}>
                 <span className="font-medium">{m.name}</span>
                 <span className="text-xs text-muted">{m.items.map((i) => `${i.food.name} × ${i.servings}`).join(", ")}</span>
               </button>
@@ -79,21 +80,8 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-10 flex items-end justify-center bg-black/60" onClick={onClose}>
-      <div role="dialog" aria-label={title} className="card m-0 flex max-h-[90vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-b-none" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="text-muted" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function FoodForm({ food, required, onClose }: { food: Food | null; required: Required; onClose: () => void }) {
+  const sheet = useRef<SheetHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -101,7 +89,7 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
   const opt = (k: keyof Required) => (required[k] ? "" : " (optional)");
 
   return (
-    <Sheet title={food ? "Edit food" : "New food"} onClose={onClose}>
+    <Sheet ref={sheet} title={food ? "Edit food" : "New food"} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -110,7 +98,7 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
           if (food) fd.set("id", food.id);
           start(async () => {
             const r = await saveFood(fd);
-            if (r.ok) onClose();
+            if (r.ok) sheet.current?.close();
             else { setErrors(r.errors ?? {}); setMsg(r.message ?? null); }
           });
         }}
@@ -150,13 +138,14 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
   const [items, setItems] = useState<{ food_id: string; servings: string }[]>(
     meal?.items.map((i) => ({ food_id: i.food.id, servings: String(i.servings) })) ?? [],
   );
+  const sheet = useRef<SheetHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const known = new Map([...foods, ...(meal?.items.map((i) => i.food) ?? [])].map((f) => [f.id, f]));
 
   return (
-    <Sheet title={meal ? "Edit meal" : "New meal"} onClose={onClose}>
+    <Sheet ref={sheet} title={meal ? "Edit meal" : "New meal"} onClose={onClose}>
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted">Meal name</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" />
@@ -176,7 +165,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
               value={it.servings}
               onChange={(e) => setItems(items.map((x, i) => (i === idx ? { ...x, servings: e.target.value } : x)))}
             />
-            <button type="button" className="text-danger" aria-label="Remove" onClick={() => setItems(items.filter((_, i) => i !== idx))}>✕</button>
+            <button type="button" className="icon-btn text-danger" aria-label="Remove" onClick={() => setItems(items.filter((_, i) => i !== idx))}>✕</button>
           </li>
         ))}
       </ul>
@@ -193,7 +182,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
       {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
       <div className="flex gap-2">
         {meal && (
-          <button type="button" className="btn btn-ghost text-danger" onClick={() => start(async () => { await deleteMeal(meal.id); onClose(); })}>
+          <button type="button" className="btn btn-ghost text-danger" onClick={() => start(async () => { await deleteMeal(meal.id); sheet.current?.close(); })}>
             Delete meal
           </button>
         )}
@@ -208,7 +197,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
             fd.set("items", JSON.stringify(items.map((i) => ({ food_id: i.food_id, servings: Number(i.servings) }))));
             start(async () => {
               const r = await saveMeal(fd);
-              if (r.ok) onClose();
+              if (r.ok) sheet.current?.close();
               else { setErrors(r.errors ?? {}); setMsg(r.message ?? null); }
             });
           }}

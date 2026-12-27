@@ -69,7 +69,7 @@ export async function getDay(ctx: Ctx, args: { date?: string }) {
     target: target ? { kcal: target.kcal, protein_g: target.protein_g } : null,
     eaten: {
       kcal: t.kcal, protein_g: t.protein, fat_g: t.fat, carbs_g: t.carbs,
-      entries_missing_fat: t.missingFat, entries_missing_carbs: t.missingCarbs,
+      entries_missing_protein: t.missingProtein, entries_missing_fat: t.missingFat, entries_missing_carbs: t.missingCarbs,
     },
     left: target ? { kcal: target.kcal - t.kcal, protein_g: Math.round((target.protein_g - t.protein) * 10) / 10 } : null,
     entries: entries.map(entryOut),

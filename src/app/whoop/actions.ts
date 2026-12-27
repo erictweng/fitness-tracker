@@ -18,7 +18,7 @@ export async function syncWhoopNow(): Promise<SyncResult> {
   const { supabase, profile } = await requireUser();
   const r = await syncWhoop(supabase, profile, 0);
   revalidatePath("/");
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return r;
 }
 
@@ -37,6 +37,6 @@ export async function disconnectWhoop() {
   }
   const { error } = await supabase.rpc("whoop_disconnect");
   if (error) console.error("whoop disconnect failed", error.code);
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/");
 }

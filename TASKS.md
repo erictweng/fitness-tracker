@@ -76,4 +76,10 @@
 - [x] agent — 13-week grid on History: calories, protein, workouts; tap a day for numbers and a link to it
 - [x] agent — History food query pages past Supabase's 1,000-row limit
 - [x] agent — Unit tests + e2e (levels, gaps, deleted rows, 1,200 entries, isolation, keyboard, 320 px)
-- [ ] Eric — review, then say push
+- [x] Eric — approved; ships in the `ui-polish` PR
+
+## UI polish (2026-12-26, branch `ui-polish`)
+- [x] agent — Audit items 1–15: protein colors, blank protein, 44px targets, sheets, tab bar, chart labels, dark controls, progress bars, meal cards, settings sub-pages, no duplicate foods, over mark, mini heat map, iPhone icon
+- [x] agent — `e2e/ui.spec.ts` checks tap size, text size and 320px width on every screen
+- [x] Eric — mini heat map to the top of Today; commit and open one PR
+- [ ] Eric — try the preview on a phone, then merge
