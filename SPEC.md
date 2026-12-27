@@ -61,7 +61,7 @@ A phone-first web app where a small invited group logs what they eat in seconds 
 
 **F7 Weekly targets:** every Monday, if the user's 7-day average weight changed, Today shows "New suggested targets" → Accept or Dismiss. Targets never change silently.
 
-**F8 History:** 7/30-day toggle; calories vs target, protein vs target, weight (daily points + 7-day average line). 13-week heat map (calories / protein / workouts); days with nothing logged stay blank.
+**F8 Averages and charts:** 7/30-day averages on Calendar; History screen with a 7/30-day toggle; calories vs target, protein vs target, weight (daily points + 7-day average line). 13-week heat map (calories / protein / workouts); days with nothing logged stay blank.
 
 **F9 Export:** Settings → "Export all" downloads a zip of the user's own CSVs (foods, meals, entries, weigh-ins, targets, settings).
 

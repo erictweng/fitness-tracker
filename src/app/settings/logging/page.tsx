@@ -12,7 +12,7 @@ export default async function LoggingPage() {
   return (
     <main className="page">
       <PageHeader title="Logging" back={{ href: "/settings", label: "Settings" }} />
-      <section className="card"><LoggingForm profile={profile} /></section>
+      <section><LoggingForm profile={profile} /></section>
       <TabBar active="settings" />
     </main>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { Arrow } from "@/app/arrow";
 import { completeOnboarding, type OnboardingState } from "./actions";
 import { DEFAULT_ADJUST, suggestTargets, type Activity, type Goal, type ProteinRule, type Sex } from "@/lib/domain/targets";
 import { ageOn } from "@/lib/domain/day";
@@ -88,8 +89,8 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
         </select>
       </Field>
 
-      <section className="card flex flex-col gap-3" aria-live="polite">
-        <h2 className="font-semibold">Your daily targets</h2>
+      <section className="flex flex-col gap-3" aria-live="polite">
+        <h2 className="text-xl">Your daily targets</h2>
         {suggestion ? (
           <>
             <p className="text-sm text-muted">
@@ -114,7 +115,7 @@ export function OnboardingForm({ proteinRule, proteinValue }: { proteinRule: Pro
       </section>
 
       {state?.message && <p role="alert" className="text-warn">{state.message}</p>}
-      <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : "Start logging"}</button>
+      <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : "Start logging"} <Arrow /></button>
     </form>
   );
 }

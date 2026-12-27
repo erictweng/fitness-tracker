@@ -123,7 +123,7 @@ test("kg user: averages in kg, g/kg protein, dismiss lasts the week, BMR floor",
 
   await backdateTargets(G, 10, today);
   await page.goto("/");
-  await expect(page.getByTestId("weight-line")).toContainText("78.0 kg · 7-day avg 79.0");
+  await expect(page.getByTestId("weight-line")).toHaveText("Weight78.0 kg");
   await page.getByTestId("suggestion").getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByTestId("suggestion")).toHaveCount(0);
   await page.reload();

@@ -88,6 +88,7 @@ export async function updateEntry(form: FormData): Promise<EntryResult> {
     .eq("id", id);
   if (error) return { ok: false, message: "Couldn't save. Try again." };
   revalidatePath("/");
+  revalidatePath("/foods");
   return { ok: true };
 }
 
@@ -100,6 +101,7 @@ export async function deleteEntry(id: string): Promise<EntryResult> {
     .eq("id", id);
   if (error) return { ok: false, message: "Couldn't delete." };
   revalidatePath("/");
+  revalidatePath("/foods");
   return { ok: true };
 }
 
@@ -112,5 +114,6 @@ export async function restoreEntry(id: string): Promise<EntryResult> {
     .eq("id", id);
   if (error) return { ok: false, message: "Couldn't undo." };
   revalidatePath("/");
+  revalidatePath("/foods");
   return { ok: true };
 }

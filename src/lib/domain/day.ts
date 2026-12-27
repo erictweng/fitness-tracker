@@ -43,6 +43,22 @@ export function mealFor(at: Date, timeZone: string, dayEndHour: number): Meal {
   return "snack";
 }
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** First and last day of the month that `isoDate` is in. */
+export function monthOf(isoDate: string): { first: string; last: string; name: string } {
+  const [y, m] = isoDate.split("-").map(Number);
+  const first = `${y}-${pad(m)}-01`;
+  return { first, last: addDays(m === 12 ? `${y + 1}-01-01` : `${y}-${pad(m + 1)}-01`, -1), name: `${MONTH_NAMES[m - 1]} ${y}` };
+}
+
+/** "December 26th, 2026" */
+export function longDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const suffix = d >= 11 && d <= 13 ? "th" : (["th", "st", "nd", "rd"][d % 10] ?? "th");
+  return `${MONTH_NAMES[m - 1]} ${d}${suffix}, ${y}`;
+}
+
 export function isIsoDate(v: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   return addDays(v, 0) === v;

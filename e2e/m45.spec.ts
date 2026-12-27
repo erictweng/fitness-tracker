@@ -160,7 +160,9 @@ test("Claude connects, logs food/weight/workout, edits; Today matches; no duplic
   await expect(page.getByTestId("kcal-eaten")).toContainText("310 eaten");
   await expect(page.getByTestId("kcal-left")).toHaveText(String(day.left.kcal));
   expect(Number(leftBefore.replace(/[^\d-]/g, "")) - 310).toBe(day.left.kcal);
+  await page.goto("/foods");
   await expect(page.getByTestId("entry")).toContainText("via Claude");
+  await page.goto("/");
   await expect(page.getByTestId("workout")).toContainText("Push day");
   await expect(page.getByTestId("workout")).toContainText("via Claude");
   await expect(page.getByTestId("burned")).toContainText("Burned 250 kcal · not added to your calorie target");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Arrow } from "@/app/arrow";
 import { NavigationLink } from "@/app/navigation-link";
 import { saveGoal, saveLogging, saveTargets, type SettingsState } from "./actions";
 import type { Suggestion } from "@/lib/domain/targets";
@@ -25,25 +26,25 @@ export function TargetsForm({ current, suggestion }: { current: { kcal: number; 
             Suggested: {suggestion.kcal} kcal · {suggestion.proteinG} g protein
             {suggestion.flooredAtBmr && " (raised to your resting burn)"}
           </span>
-          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => { setKcal(String(suggestion.kcal)); setProtein(String(suggestion.proteinG)); }}>
+          <button type="button" className="text-btn -mr-3 text-accent" onClick={() => { setKcal(String(suggestion.kcal)); setProtein(String(suggestion.proteinG)); }}>
             Use
           </button>
         </div>
       )}
       <input type="hidden" name="suggested_kcal" value={suggestion?.kcal ?? ""} />
       <input type="hidden" name="suggested_protein" value={suggestion?.proteinG ?? ""} />
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-sm">Calories
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+        <label className="flex flex-col text-sm text-muted">Calories
           <input name="kcal" className="input" inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value)} />
           {state?.errors?.kcal && <span className="text-warn">{state.errors.kcal}</span>}
         </label>
-        <label className="flex flex-col gap-1 text-sm">Protein (g)
+        <label className="flex flex-col text-sm text-muted">Protein (g)
           <input name="protein_g" className="input" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value)} />
           {state?.errors?.protein_g && <span className="text-warn">{state.errors.protein_g}</span>}
         </label>
       </div>
       {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
-      <button className="btn" type="submit" disabled={pending}>Save targets</button>
+      <button className="btn" type="submit" disabled={pending}>Save targets <Arrow /></button>
     </form>
   );
 }
@@ -58,14 +59,14 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
   const err = (k: string) => e[k] && <span className="text-sm text-warn">{e[k]}</span>;
 
   return (
-    <form action={action} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">Goal
+    <form action={action} className="flex flex-col gap-5">
+      <label className="flex flex-col text-sm text-muted">Goal
         <select name="goal" className="input" value={goal} onChange={(ev) => setGoal(ev.target.value)}>
           <option value="cut">Cut</option><option value="maintain">Maintain</option><option value="bulk">Bulk</option>
         </select>
       </label>
       {goal !== "maintain" && (
-        <label className="flex flex-col gap-1 text-sm">{goal === "cut" ? "Daily deficit (kcal)" : "Daily surplus (kcal)"}
+        <label className="flex flex-col text-sm text-muted">{goal === "cut" ? "Daily deficit (kcal)" : "Daily surplus (kcal)"}
           <input
             name="goal_adjust_kcal" className="input" inputMode="numeric"
             defaultValue={goal === profile.goal ? Math.abs(profile.goal_adjust_kcal) : goal === "cut" ? 500 : 250}
@@ -75,36 +76,36 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
           {err("goal_adjust_kcal")}
         </label>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-sm">Protein rule
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+        <label className="flex flex-col text-sm text-muted">Protein rule
           <select name="protein_rule" className="input" value={rule} onChange={(ev) => setRule(ev.target.value)}>
             <option value="per_lb">g per lb</option><option value="per_kg">g per kg</option><option value="fixed">fixed grams</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">{rule === "fixed" ? "Grams / day" : "Amount"}
+        <label className="flex flex-col text-sm text-muted">{rule === "fixed" ? "Grams / day" : "Amount"}
           <input name="protein_value" className="input" inputMode="decimal" defaultValue={profile.protein_value} key={rule} />
           {err("protein_value")}
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-sm">Activity
+      <label className="flex flex-col text-sm text-muted">Activity
         <select name="activity_level" className="input" defaultValue={profile.activity_level ?? "light"}>
           <option value="sedentary">Sedentary</option><option value="light">Light</option>
           <option value="moderate">Moderate</option><option value="very_active">Very active</option>
         </select>
       </label>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-sm">Sex
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+        <label className="flex flex-col text-sm text-muted">Sex
           <select name="sex" className="input" defaultValue={profile.sex ?? ""}>
             <option value="male">Male</option><option value="female">Female</option>
           </select>
           {err("sex")}
         </label>
-        <label className="flex flex-col gap-1 text-sm">Birth date
+        <label className="flex flex-col text-sm text-muted">Birth date
           <input type="date" name="birth_date" className="input" defaultValue={profile.birth_date ?? ""} />
           {err("birth_date")}
         </label>
       </div>
-      <div className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col text-sm text-muted">
         <span>Height</span>
         <div className="flex gap-2">
           {heightUnit === "ftin" ? (
@@ -122,8 +123,8 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
         {err("height")}
       </div>
       {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
-      {state?.ok && <NavigationLink className="text-btn -ml-3 self-start font-semibold text-accent" href="/settings/targets">Check daily targets ›</NavigationLink>}
-      <button className="btn" type="submit" disabled={pending}>Save goal</button>
+      {state?.ok && <NavigationLink className="text-btn -ml-3 self-start text-accent" href="/settings/targets">Check daily targets <Arrow /></NavigationLink>}
+      <button className="btn" type="submit" disabled={pending}>Save goal <Arrow /></button>
     </form>
   );
 }
@@ -131,14 +132,14 @@ export function GoalForm({ profile }: { profile: ProfileView }) {
 export function LoggingForm({ profile }: { profile: ProfileView }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveLogging, null);
   return (
-    <form action={action} className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-sm">Weight unit
+    <form action={action} className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+        <label className="flex flex-col text-sm text-muted">Weight unit
           <select name="weight_unit" className="input" defaultValue={profile.weight_unit}>
             <option value="lb">lb</option><option value="kg">kg</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">Day ends at
+        <label className="flex flex-col text-sm text-muted">Day ends at
           <select name="day_end_hour" className="input" defaultValue={profile.day_end_hour}>
             {[0, 1, 2, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{h === 0 ? "Midnight" : `${h} AM`}</option>)}
           </select>
@@ -152,7 +153,7 @@ export function LoggingForm({ profile }: { profile: ProfileView }) {
       </fieldset>
       {state?.errors && <p role="alert" className="text-sm text-warn">{Object.values(state.errors)[0]}</p>}
       {state?.message && <p role="status" className={state.ok ? "text-accent text-sm" : "text-warn text-sm"}>{state.message}</p>}
-      <button className="btn" type="submit" disabled={pending}>Save logging</button>
+      <button className="btn" type="submit" disabled={pending}>Save logging <Arrow /></button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
+import { Arrow } from "@/app/arrow";
 import { NavigationLink } from "@/app/navigation-link";
 import { PageHeader } from "@/app/page-header";
 import { TabBar } from "@/app/tab-bar";
@@ -33,20 +34,20 @@ export default async function SettingsPage() {
     <main className="page">
       <PageHeader title="Settings" />
       {groups.map((rows) => (
-        <ul key={rows[0].href} className="card divide-y divide-border p-0!">
+        <ul key={rows[0].href} className="rows">
           {rows.map((r) => (
             <li key={r.href}>
-              <NavigationLink href={r.href} className="flex min-h-14 items-center justify-between gap-3 px-5 py-2">
-                <span className="shrink-0 font-medium">{r.label}</span>
-                <span className="truncate text-sm tabular-nums text-muted">{r.value} <span aria-hidden>›</span></span>
+              <NavigationLink href={r.href} className="row">
+                <span className="shrink-0">{r.label}</span>
+                <span className="flex min-w-0 items-center gap-2 text-sm text-muted"><span className="truncate tabular-nums">{r.value}</span> <Arrow /></span>
               </NavigationLink>
             </li>
           ))}
         </ul>
       ))}
-      <section className="card flex flex-col gap-3">
-        <p className="text-sm text-muted">Signed in as {profile.email}</p>
-        {profile.is_admin && <NavigationLink className="btn btn-ghost" href="/admin" data-testid="admin-link">Admin</NavigationLink>}
+      <section className="rows">
+        <p className="row text-sm text-muted"><span className="truncate">Signed in as {profile.email}</span></p>
+        {profile.is_admin && <NavigationLink className="row" href="/admin" data-testid="admin-link">Admin <Arrow className="text-muted" /></NavigationLink>}
         <SignOutButton userId={profile.user_id} />
       </section>
       <TabBar active="settings" />

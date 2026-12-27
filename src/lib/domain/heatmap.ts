@@ -112,8 +112,8 @@ export function heatText(d: HeatDay, metric: HeatMetric): string {
     const rel = diff === 0 ? "on target" : `${n(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`;
     return `${n(d.kcal)} of ${n(d.targetKcal)} kcal · ${rel}`;
   }
-  if (d.protein === null) return "Protein not entered";
-  const unknown = d.proteinUnknown > 0 ? ` + ${d.proteinUnknown} unknown` : "";
-  if (!d.targetProtein) return `${n(d.protein)}g${unknown} · no target set`;
-  return `${n(d.protein)}g${unknown} of ${n(d.targetProtein)}g · ${Math.floor((d.protein / d.targetProtein) * 100)}%`;
+  if (d.protein === null) return "Protein N/A";
+  const g = `${d.proteinUnknown > 0 ? "≥" : ""}${n(d.protein)}g`;
+  if (!d.targetProtein) return `${g} · no target set`;
+  return `${g} of ${n(d.targetProtein)}g · ${Math.floor((d.protein / d.targetProtein) * 100)}%`;
 }

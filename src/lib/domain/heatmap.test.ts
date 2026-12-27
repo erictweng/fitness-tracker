@@ -36,7 +36,7 @@ describe("heatmapDays", () => {
   it("a day with only blank protein is unknown, not 0 g", () => {
     expect(days[2]).toMatchObject({ kcal: 700, protein: null, proteinUnknown: 1 });
     expect(heatLevel(days[2], "protein")).toBe(0);
-    expect(heatText(days[2], "protein")).toBe("Protein not entered");
+    expect(heatText(days[2], "protein")).toBe("Protein N/A");
   });
 });
 
@@ -64,7 +64,7 @@ describe("heatText", () => {
     expect(heatText(day({}), "kcal")).toBe("Nothing logged");
     expect(heatText(day({ kcal: 2150 }), "kcal")).toBe("2,150 of 2,000 kcal · 150 over");
     expect(heatText(day({ kcal: 2000 }), "kcal")).toBe("2,000 of 2,000 kcal · on target");
-    expect(heatText(day({ kcal: 1, protein: 159.9, proteinUnknown: 2 }), "protein")).toBe("159.9g + 2 unknown of 160g · 99%");
+    expect(heatText(day({ kcal: 1, protein: 159.9, proteinUnknown: 2 }), "protein")).toBe("≥159.9g of 160g · 99%");
     expect(heatText(day({ workouts: 1, minutes: 45 }), "workouts")).toBe("45 min · 1 workout");
   });
 });

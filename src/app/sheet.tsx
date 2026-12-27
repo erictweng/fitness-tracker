@@ -1,5 +1,6 @@
 "use client";
 
+import { Arrow } from "./arrow";
 import { useImperativeHandle, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type Ref } from "react";
 
 export type SheetHandle = { close: () => void };
@@ -76,11 +77,11 @@ export function Sheet({ title, onClose, onBack, children, ref }: { title: string
       >
         <span className="mx-auto block h-1 w-9 rounded-full bg-muted/50" aria-hidden />
         <div className="flex min-h-12 items-center justify-between">
-          {onBack ? <button type="button" className="text-btn -ml-3 text-muted" onClick={onBack}>‹ Back</button> : <h2 className="text-lg font-semibold">{title}</h2>}
+          {onBack ? <button type="button" className="text-btn -ml-3 text-muted" onClick={onBack}><Arrow back /> Back</button> : <h2 className="text-2xl">{title}</h2>}
           <button type="button" className="icon-btn -mr-3 text-muted" onClick={close} aria-label="Close">✕</button>
         </div>
       </header>
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">{children}</div>
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">{children}</div>
     </dialog>
   );
 }

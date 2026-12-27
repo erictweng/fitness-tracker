@@ -1,0 +1,111 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { use, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { heatFill, OverDot } from "@/app/history/heat-square";
+import { addDays, longDate, monthOf } from "@/lib/domain/day";
+import { heatLevel, heatText, weekday } from "@/lib/domain/heatmap";
+import type { Trend } from "@/lib/history-data";
+
+const GRID = "grid grid-cols-7 gap-1";
+const CELL = "flex h-5 items-center justify-center rounded-[2px]";
+
+/** Calendar cells for the month: null pads the first week so columns are weekdays, Sunday first. */
+function cellsOf(date: string): (string | null)[] {
+  const { first, last } = monthOf(date);
+  const out: (string | null)[] = Array(weekday(first)).fill(null);
+  for (let d = first; d <= last; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Same height as the real thing, so nothing jumps when it arrives. */
+export function MonthGridLoading({ date }: { date: string }) {
+  return <div className={GRID} aria-hidden>{cellsOf(date).map((_, i) => <span key={i} className={CELL} />)}</div>;
+}
+
+/**
+ * Calories for the month on screen, the open day ringed. Tap a day to open it, or slide to read days
+ * and let go on the one you want. Scrolling the page over it does nothing.
+ */
+export function MonthGrid({ date, today, trend, onRead, onOpen }: { date: string; today: string; trend: Promise<Trend | null>; onRead: (text: string | null) => void; onOpen: () => void }) {
+  const data = use(trend);
+  const router = useRouter();
+  const [, start] = useTransition();
+  const [held, setHeld] = useState<string | null>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  if (!data) return null;
+  const days = new Map(data.month.map((d) => [d.date, d]));
+
+  function open(d: string) {
+    onOpen();
+    if (d !== date) start(() => router.push(d === today ? "/" : `/?date=${d}`));
+  }
+
+  /** The whole plot is the target: the past day nearest the finger. */
+  function nearest(e: PointerEvent): string | null {
+    let best: string | null = null, min = Infinity;
+    for (const el of plot.current!.querySelectorAll<HTMLElement>("button")) {
+      const r = el.getBoundingClientRect();
+      const dist = Math.hypot(e.clientX - r.left - r.width / 2, (e.clientY - r.top - r.height / 2) * 1.8);
+      if (dist < min) { min = dist; best = el.dataset.date!; }
+    }
+    return best;
+  }
+  function read(e: PointerEvent) {
+    const d = nearest(e);
+    if (!d || d === held) return;
+    setHeld(d);
+    onRead(`${longDate(d).split(",")[0]} · ${heatText(days.get(d)!, "kcal")}`);
+  }
+  function release(go: boolean) {
+    if (go && held) open(held);
+    setHeld(null);
+    onRead(null);
+  }
+
+  function onKeyDown(e: KeyboardEvent, d: string) {
+    const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (move === undefined) return;
+    e.preventDefault();
+    plot.current!.querySelector<HTMLElement>(`button[data-date="${addDays(d, move)}"]`)?.focus();
+  }
+
+  const ringed = held ?? date;
+  return (
+    <div
+      ref={plot}
+      role="group"
+      aria-label={`${monthOf(date).name}, calories by day`}
+      className={`${GRID} touch-pan-y select-none`}
+      onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); read(e); } }}
+      onPointerMove={(e) => { if (held) read(e); }}
+      onPointerUp={() => release(true)}
+      onPointerCancel={() => release(false)}
+      data-testid="month-heatmap"
+    >
+      {cellsOf(date).map((d, i) => {
+        if (!d) return <span key={i} className={CELL} />;
+        const day = days.get(d);
+        if (!day) return <span key={i} className={`${CELL} border border-border`} data-date={d} data-level="future" />;
+        const level = heatLevel(day, "kcal");
+        return (
+          <button
+            key={i}
+            type="button"
+            tabIndex={d === date ? 0 : -1}
+            aria-current={d === date ? "date" : undefined}
+            aria-label={`${longDate(d)}: ${heatText(day, "kcal")}`}
+            onClick={(e) => { if (e.detail === 0) open(d); }} // keyboard and screen readers; touch goes through release()
+            onKeyDown={(e) => onKeyDown(e, d)}
+            className={`${CELL} ${level === 0 ? "" : "stitch"} ${d === ringed ? "ring-2 ring-text" : ""}`}
+            style={{ backgroundColor: heatFill(level) }}
+            data-date={d}
+            data-level={level}
+          >
+            {level === "over" && <span className="flex size-3.5 items-center justify-center"><OverDot /></span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

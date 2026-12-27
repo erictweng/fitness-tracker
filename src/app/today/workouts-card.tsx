@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { Arrow } from "@/app/arrow";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { parseWorkout, burned } from "@/lib/domain/workouts";
 import { NOTES_MAX } from "@/lib/domain/entries";
@@ -37,21 +38,21 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   }
 
   return (
-    <section className="card flex flex-col gap-2" data-testid="workouts">
+    <section className="flex flex-col" data-testid="workouts">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Workouts</h2>
-        <button type="button" className="text-btn -my-3 -mr-3 text-sm font-semibold text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
+        <h2 className="text-xl">Workouts</h2>
+        <button type="button" className="text-btn -my-3 -mr-3 text-accent" onClick={() => setSheet("new")} data-testid="add-workout">+ Add</button>
       </div>
       {visible.length === 0 ? (
-        <p className="text-sm text-muted">None logged.</p>
+        <p className="pt-1 text-sm text-muted">None logged.</p>
       ) : (
         <>
-          <ul className="flex flex-col gap-1">
+          <ul className="rows">
             {visible.map((w) => (
               <li key={w.id}>
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 text-left" onClick={() => setSheet(w)} data-testid="workout">
+                <button type="button" className="row" onClick={() => setSheet(w)} data-testid="workout">
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{w.type}</span>
+                    <span className="truncate">{w.type}</span>
                     <span className="text-xs text-muted">
                       {w.minutes} min{w.source === "claude" && " · via Claude"}{w.source === "whoop" && " · via WHOOP"}{w.notes && ` · ${w.notes}`}
                     </span>
@@ -77,9 +78,9 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
         />
       )}
       {undo && (
-        <div role="status" className="card toast" data-testid="workout-undo">
+        <div role="status" className="toast" data-testid="workout-undo">
           <span className="truncate">Deleted {undo.type}</span>
-          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={undoRemove}>Undo</button>
+          <button type="button" className="text-btn -mr-3 text-accent" onClick={undoRemove}>Undo</button>
         </div>
       )}
     </section>
@@ -124,7 +125,7 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
     <Sheet ref={sheet} title={initial ? "Edit workout" : "Add workout"} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={onSubmit}>
         {field("type", "Type", { defaultValue: initial?.type ?? "", placeholder: "Push day, 5k run…", maxLength: 60, "data-autofocus": initial ? undefined : "" } as React.InputHTMLAttributes<HTMLInputElement>)}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 items-end gap-x-8 gap-y-3">
           {field("minutes", "Minutes", { defaultValue: initial?.minutes ?? "", inputMode: "numeric" })}
           {field("kcal", "Calories burned (optional)", { defaultValue: initial?.kcal ?? "", inputMode: "numeric" })}
         </div>
@@ -135,8 +136,8 @@ function WorkoutSheet({ initial, date, onClose, onDelete }: { initial: WorkoutRo
         </label>
         {message && <p role="alert" className="text-sm text-warn">{message}</p>}
         <div className="flex gap-2">
-          {onDelete && <button type="button" className="btn btn-ghost flex-1 text-danger" onClick={onDelete}>Delete</button>}
-          <button type="submit" className="btn flex-1" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+          {onDelete && <button type="button" className="btn btn-ghost text-danger" onClick={onDelete}>Delete</button>}
+          <button type="submit" className="btn flex-1" disabled={pending}>{pending ? "Saving…" : "Save"} <Arrow /></button>
         </div>
       </form>
     </Sheet>

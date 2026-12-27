@@ -57,8 +57,9 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await expect(page.getByLabel("Protein (g)")).toHaveValue("180");
   await page.getByRole("button", { name: "Start logging" }).click();
   await expect(page.getByTestId("day-title")).toHaveText("Today");
-  await expect(page.getByTestId("empty-day")).toBeVisible();
   await expect(page.getByTestId("kcal-left")).toHaveText(String(expected.kcal));
+  await page.getByRole("link", { name: "Food", exact: true }).click();
+  await expect(page.getByTestId("empty-day")).toBeVisible();
 
   // Required-field check (protein required by default)
   let sheet = await addFood(page, { kcal: "100" });
@@ -70,8 +71,11 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await addFood(page, { name: "Protein shake", kcal: "300", protein: "40" });
   await expect(page.getByTestId("entry")).toHaveCount(2);
   await expect(page.getByTestId("kcal-eaten")).toHaveText(`950 eaten / ${expected.kcal}`);
+  await page.getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByTestId("kcal-left")).toHaveText(String(expected.kcal - 950));
   await expect(page.getByTestId("protein-left")).toHaveText("92g");
+  await expect(page.getByTestId("entry")).toHaveCount(0); // meals are only on Food
+  await page.goto("/foods");
 
   // Macro mismatch warns but doesn't block: second Save keeps it.
   sheet = await addFood(page, { name: "Typo", kcal: "100", protein: "30", fat: "10", carbs: "30" });
@@ -109,13 +113,13 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await page.reload();
   await addFood(page, { name: "Late snack", kcal: "200", protein: "10" });
   await expect(page.getByTestId("entry").filter({ hasText: "Late snack" })).toHaveCount(0); // not on today
-  await page.goto(`/?date=${addDays(serverToday, -1)}`);
+  await page.goto(`/foods?date=${addDays(serverToday, -1)}`);
   await expect(page.getByTestId("day-title")).toHaveText("Yesterday");
   await expect(page.getByTestId("meal-snack").getByTestId("entry")).toHaveText(/Late snack/);
   await expect(page.getByTestId("kcal-eaten")).toHaveText("200 eaten");
 
   // Future days are not reachable.
-  await page.goto(`/?date=${addDays(serverToday, 3)}`);
+  await page.goto(`/foods?date=${addDays(serverToday, 3)}`);
   await expect(page.getByTestId("day-title")).toHaveText("Today");
 
   // Not an admin.
@@ -137,7 +141,7 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   await page.getByLabel("Activity").selectOption("light");
   await page.getByLabel("Goal").selectOption("bulk");
   await page.getByRole("button", { name: "Start logging" }).click();
-  await expect(page.getByTestId("empty-day")).toBeVisible();
+  await expect(page.getByTestId("kcal-left")).toBeVisible();
 
   // Settings: midnight day end, carbs required, protein 2 g/kg
   await page.getByRole("link", { name: "Settings" }).click();
@@ -153,7 +157,7 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto("/settings/targets");
   await expect(page.getByTestId("suggested")).toContainText("120 g protein");
-  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await page.getByRole("link", { name: "Food", exact: true }).click();
 
   const sheet = await addFood(page, { name: "Oats", kcal: "300", protein: "10" });
   await expect(sheet.getByText("Required.")).toBeVisible(); // carbs now required
@@ -164,7 +168,7 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   // B never sees A's entries, on any day.
   const nyToday = localDate(new Date(), NY).date;
   for (const d of [nyToday, addDays(nyToday, -1), addDays(nyToday, -2)]) {
-    await page.goto(`/?date=${d}`);
+    await page.goto(`/foods?date=${d}`);
     await expect(page.getByText(/Chicken bowl|Protein shake|Late snack/)).toHaveCount(0);
   }
   await ctx.close();

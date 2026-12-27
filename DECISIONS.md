@@ -2,6 +2,26 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-26 — New look requested (Eric):** white textile background, plus a dark mode with a white textile design; simple and classy.
+  Picks: 1a linen, 2a soft charcoal linen for dark, 3a follow the phone's setting.
+  Also: fewer boxes, widgets and buttons; text and arrows like Nineteenth; the date is only text ("← December 26th, 2026").
+  - This replaces the look from the UI audit: no cards, fields are one underline, actions are words with an arrow.
+  - Today: no "Today" label above the date (kept for screen readers only); the date is centered at the very top.
+    The heat map has no text beside it and covers the month of the date on screen. Replaces the 13-week mini from 14a.
+  - Fat and carbs are big numbers like calories and protein. Nothing entered = "N/A"; some items blank = "≥45g".
+    The same notation is used for protein everywhere. Fat and carbs have no targets yet.
+  - No 7-day average next to the weight on Today (it stays on the Weight screen).
+  - "Day / 7-day avg / 30-day avg" under the heat map switches the four numbers. Averages end yesterday
+    on today's page, or on the open day; macros average only fully entered days, else "≥".
+    The three options are centered with dots between them; the "≥" is the same size as the digits (Eric).
+    Agent's choices: tap or slide the heat map to open a day; History has the bar charts, weight trend and 13-week heat map.
+  - Meals (breakfast, lunch, dinner, snacks) live only on Food, above the saved foods. Calendar has the date, heat map,
+    numbers, weight and workouts. Agent's choices: Food has the same date row plus one line of totals, and switching
+    between Calendar and Food keeps the day you're on.
+  - No fat or carb targets for now (Eric). Ships inside PR #10 (Eric).
+  - The tab bar has five buttons, no labels (Eric): Calendar, Food, +, History, Settings. Settings is a gear;
+    the old slider icon read as filters to Eric. No visible bar behind the icons. This replaces the labels from 8a.
+  - Filled buttons only for signing in, granting access and deleting for good.
 - **2026-12-26 — UI audit (Eric):** build all 15 items. 9a (bars) and 14a (heat map as the signature) were his picks;
   he gave no letter for 8, so 8a (labeled bottom tab bar with +) was built. Consequences:
   - The mini heat map goes at the top of Today, above the numbers (Eric, after seeing it at the bottom).

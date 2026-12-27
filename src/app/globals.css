@@ -1,20 +1,44 @@
 @import "tailwindcss";
 
-/* All look-and-feel lives in these tokens so a later design pass is CSS-only. */
+/*
+ * Look: text on white linen; charcoal linen when the phone is in dark mode.
+ * No cards. Sections are space, rows are hairlines, links are arrows. Only sheets and toasts have a surface.
+ */
 :root {
-  color-scheme: dark; /* native date pickers, selects and checkboxes draw for a dark page */
-  --bg: #0b0d10;
-  --surface: #151920;
-  --border: #262c36;
-  --text: #eef1f5;
-  --muted: #9aa4b2;
-  --accent: #4ade80;
-  --warn: #f59e0b;
-  --danger: #f87171;
-  --radius: 14px;
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --linen: url("/textures/linen-light.webp");
+  --surface: #fdfdfc;
+  --border: #d9dad3;
+  --text: #1d1f1e;
+  --muted: #5f6561;
+  --accent: #23694c;
+  --warn: #a9481f;
+  --danger: #a5322c;
+  --on-text: #fbfbf9;
+  --thread: rgb(255 255 255 / 0.34);
+  --radius: 12px;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: ui-serif, var(--font-serif-fallback), Georgia, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1b1c1e;
+    --linen: url("/textures/linen-dark.webp");
+    --surface: #26282a;
+    --border: #3d4042;
+    --text: #f3f3ef;
+    --muted: #a9aeaa;
+    --accent: #8fcfae;
+    --warn: #eda274;
+    --danger: #f0918a;
+    --on-text: #1b1c1e;
+    --thread: rgb(0 0 0 / 0.22);
+  }
 }
 
 @theme inline {
@@ -27,34 +51,97 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --font-sans: var(--font);
+  --font-serif: var(--serif);
+}
+
+html {
+  background: var(--bg);
+}
+
+body,
+.linen {
+  background: var(--bg) var(--linen) 0 0 / 240px 240px;
 }
 
 body {
-  background: var(--bg);
   color: var(--text);
   font-family: var(--font);
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.25rem;
+h1,
+h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Screens with the bottom tab bar. */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2rem;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.5rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* One line of a list: text, then a value or an arrow. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding-block: 0.5rem;
+  text-align: left;
+}
+
+.rows > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* Actions are words. The main one sits right with an arrow; the quiet one (.btn-ghost) sits left. */
 .btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 44px;
   min-height: 48px;
-  padding: 0 1.25rem;
-  border-radius: var(--radius);
-  font-weight: 600;
-  background: var(--accent);
-  color: #06210f;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+  transition: transform 120ms var(--ease-out);
 }
 
-.btn,
+.btn-ghost {
+  justify-content: flex-start;
+  font-size: 1.0625rem;
+}
+
+/* Filled only where a tap has weight: signing in, granting access, deleting for good. */
+.btn-solid {
+  justify-content: center;
+  padding-inline: 1.5rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--on-text);
+  font-size: 1.0625rem;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+}
+
 .press {
   transition: transform 120ms var(--ease-out);
 }
@@ -64,32 +151,34 @@ body {
   transform: scale(0.97);
 }
 
-.btn-ghost {
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
+/* A field is a line to write on. */
 .input {
-  min-height: 48px;
-  padding: 0 1rem;
-  border-radius: var(--radius);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
   width: 100%;
+  min-height: 46px;
+  padding: 0;
+  font-size: 1.0625rem;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--muted);
+  border-radius: 0;
 }
 
-/* Screens with the bottom tab bar. */
-.page {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1.25rem;
-  width: 100%;
-  max-width: 28rem;
-  margin-inline: auto;
-  padding: 1.25rem 1.25rem calc(6rem + env(safe-area-inset-bottom));
+.input:focus {
+  outline: none;
+  border-bottom-color: var(--text);
+  box-shadow: 0 1px 0 var(--text);
+}
+
+textarea.input {
+  padding-block: 0.625rem;
+}
+
+select.input {
+  appearance: none;
+  padding-right: 1.25rem;
+  background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 5px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0 center / 5px 5px no-repeat;
 }
 
 /* Text and icon buttons with a full 44px touch area. */
@@ -99,12 +188,34 @@ body {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  gap: 0.375rem;
   min-width: 44px;
   min-height: 44px;
 }
 
 .text-btn {
   padding-inline: 0.75rem;
+}
+
+/* Choosing a view: the current one is underlined. */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--muted);
+}
+
+.choice:is([aria-pressed="true"], [aria-current]) {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+
+/* A day in the heat map: a small stitched square. */
+.stitch {
+  background-image: repeating-linear-gradient(45deg, transparent 0 1.5px, var(--thread) 1.5px 2.5px);
 }
 
 .check {
@@ -131,7 +242,10 @@ body {
   justify-content: space-between;
   width: calc(100% - 2rem);
   max-width: 28rem;
-  padding-block: 0.5rem;
+  padding: 0.25rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   transform: translateX(-50%);
 }
 

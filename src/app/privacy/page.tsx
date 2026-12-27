@@ -19,7 +19,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 p-6 pb-16">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Privacy policy</h1>
+        <h1 className="text-3xl">Privacy policy</h1>
         <p className="text-sm text-muted">Fitness Tracker · last updated {UPDATED}</p>
       </header>
       <p className="text-sm">

@@ -19,8 +19,8 @@ describe("blank protein", () => {
   it("is unknown, not zero", () => {
     const t = totals([{ kcal: 100, protein_g: null, fat_g: 0, carbs_g: 0 }, { kcal: 100, protein_g: 20, fat_g: 0, carbs_g: 0 }]);
     expect(t).toMatchObject({ protein: 20, missingProtein: 1, count: 2 });
-    expect(macroText(t.protein, t.missingProtein, t.count)).toBe("20g + 1 unknown");
-    expect(macroText(0, 2, 2)).toBe("not entered");
+    expect(macroText(t.protein, t.missingProtein, t.count)).toBe("≥20g");
+    expect(macroText(0, 2, 2)).toBe("N/A");
     expect(macroText(0, 0, 0)).toBe("0g");
   });
 });

@@ -22,10 +22,10 @@ export function totals(entries: EntryLike[]): Totals {
   return { ...t, kcal: Math.round(t.kcal), protein: r1(t.protein), fat: r1(t.fat), carbs: r1(t.carbs) };
 }
 
-/** "30g", "30g + 2 unknown", or "not entered" when no entry has a value. */
+/** "30g"; "≥30g" when some entries left it blank (they could have eaten more); "N/A" when all did. */
 export function macroText(known: number, missing: number, count: number): string {
-  if (count > 0 && missing === count) return "not entered";
-  return missing > 0 ? `${known}g + ${missing} unknown` : `${known}g`;
+  if (count > 0 && missing === count) return "N/A";
+  return missing > 0 ? `≥${known}g` : `${known}g`;
 }
 
 export type Required = { protein: boolean; fat: boolean; carbs: boolean };

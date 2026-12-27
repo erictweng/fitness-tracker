@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Arrow } from "@/app/arrow";
 import { NavigationLink } from "@/app/navigation-link";
 import { heatLevel, heatText, type HeatDay, type HeatLevel, type HeatMetric } from "@/lib/domain/heatmap";
 import { heatFill, OverDot } from "./heat-square";
@@ -57,19 +58,11 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
 
   const day = days[selected];
   return (
-    <section className="card flex flex-col gap-3" aria-labelledby="heatmap-title" data-testid="heatmap">
-      <h2 id="heatmap-title" className="text-sm font-semibold">Last {weeks.length} weeks</h2>
-      <div className="grid grid-cols-3 gap-1 rounded-[var(--radius)] bg-bg p-1" role="group" aria-label="Heat map shows">
+    <section className="flex flex-col gap-3" aria-labelledby="heatmap-title" data-testid="heatmap">
+      <h2 id="heatmap-title" className="text-xl">Last {weeks.length} weeks</h2>
+      <div className="-mt-2 flex gap-5" role="group" aria-label="Heat map shows">
         {METRICS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={m.id === metric}
-            onClick={() => setMetric(m.id)}
-            className={`min-h-11 rounded-[10px] text-sm font-semibold ${m.id === metric ? "bg-border text-text" : "text-muted"}`}
-          >
-            {m.label}
-          </button>
+          <button key={m.id} type="button" aria-pressed={m.id === metric} onClick={() => setMetric(m.id)} className="choice">{m.label}</button>
         ))}
       </div>
 
@@ -104,8 +97,8 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
                     data-testid="heat-cell"
                     data-date={d.date}
                     data-level={level}
-                    className={`flex aspect-square w-full items-center justify-center rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
-                    style={{ background: heatFill(level) }}
+                    className={`flex aspect-square w-full items-center justify-center rounded-[2px] ${level === 0 ? "" : "stitch"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text ${i === selected ? "ring-2 ring-text" : ""}`}
+                    style={{ backgroundColor: heatFill(level) }}
                   >
                     {level === "over" && <OverDot />}
                   </button>
@@ -119,21 +112,21 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" data-testid="heat-legend">
         <span className="flex items-center gap-1">
           {LEGEND[metric][0]}
-          {LEVELS.map((l) => <span key={l} className="size-3 rounded-[3px]" style={{ background: heatFill(l) }} />)}
+          {LEVELS.map((l) => <span key={l} className="stitch size-3 rounded-[2px]" style={{ backgroundColor: heatFill(l) }} />)}
           {LEGEND[metric][1]}
         </span>
         {metric === "kcal" && (
-          <span className="flex items-center gap-1"><span className="flex size-3 items-center justify-center rounded-[3px]" style={{ background: heatFill("over") }}><OverDot /></span>Over</span>
+          <span className="flex items-center gap-1"><span className="flex stitch size-3 items-center justify-center rounded-[2px]" style={{ backgroundColor: heatFill("over") }}><OverDot /></span>Over</span>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="flex items-center justify-between gap-3">
         <div aria-live="polite" data-testid="heat-detail">
-          <p className="text-sm font-semibold">{label(selected)}{selected === last ? " (today)" : ""}</p>
+          <p className="font-serif text-lg">{label(selected)}{selected === last ? " (today)" : ""}</p>
           <p className="text-sm tabular-nums text-muted">{heatText(day, metric)}</p>
         </div>
-        <NavigationLink className="flex min-h-11 shrink-0 items-center text-sm underline" href={`/?date=${day.date}`} prefetch={false}>
-          Open day
+        <NavigationLink className="text-btn -mr-3" href={`/?date=${day.date}`} prefetch={false}>
+          Open day <Arrow />
         </NavigationLink>
       </div>
     </section>

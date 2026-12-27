@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { Arrow } from "@/app/arrow";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { foodSummary, type Food } from "@/lib/domain/foods";
 import type { Required } from "@/lib/domain/entries";
@@ -18,17 +19,17 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
 
   return (
     <>
-      <section className="card flex flex-col gap-3">
+      <section className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Saved foods</h2>
-          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
+          <h2 className="text-xl">Saved foods</h2>
+          <button type="button" className="text-btn -mr-3 text-accent" onClick={() => setEditingFood("new")}>+ New food</button>
         </div>
         {active.length === 0 && <p className="text-sm text-muted">None yet.</p>}
-        <ul className="flex flex-col divide-y divide-border" data-testid="manage-foods">
+        <ul className="rows" data-testid="manage-foods">
           {active.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2">
               <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left" onClick={() => setEditingFood(f)}>
-                <span className="font-medium">{f.name}</span>
+                <span>{f.name}</span>
                 <span className="text-xs text-muted">{foodSummary(f)}</span>
               </button>
               <button type="button" className="text-btn -mr-3 text-sm text-muted" onClick={() => start(async () => { await setFoodArchived(f.id, true); })}>
@@ -43,7 +44,7 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
           </button>
         )}
         {showArchived && (
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="rows">
             {archived.map((f) => (
               <li key={f.id} className="flex items-center justify-between text-muted">
                 <span>{f.name}</span>
@@ -56,17 +57,17 @@ export function FoodsManager({ foods, meals, required }: { foods: Food[]; meals:
         )}
       </section>
 
-      <section className="card flex flex-col gap-3">
+      <section className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Meals</h2>
-          <button type="button" className="text-btn -mr-3 font-semibold text-accent" onClick={() => setEditingMeal("new")} disabled={!active.length}>+ New meal</button>
+          <h2 className="text-xl">Saved meals</h2>
+          <button type="button" className="text-btn -mr-3 text-accent" onClick={() => setEditingMeal("new")} disabled={!active.length}>+ New meal</button>
         </div>
         {meals.length === 0 && <p className="text-sm text-muted">Save combos you eat often, like a usual breakfast, and log them in one tap.</p>}
-        <ul className="flex flex-col divide-y divide-border" data-testid="manage-meals">
+        <ul className="rows" data-testid="manage-meals">
           {meals.map((m) => (
             <li key={m.id}>
               <button type="button" className="flex min-h-14 w-full flex-col justify-center text-left" onClick={() => setEditingMeal(m)}>
-                <span className="font-medium">{m.name}</span>
+                <span>{m.name}</span>
                 <span className="text-xs text-muted">{m.items.map((i) => `${i.food.name} × ${i.servings}`).join(", ")}</span>
               </button>
             </li>
@@ -117,7 +118,7 @@ function FoodForm({ food, required, onClose }: { food: Food | null; required: Re
         </div>
         {food && <p className="text-xs text-muted">Changes apply to future logs only. Past entries keep their numbers.</p>}
         {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
-        <button className="btn" type="submit" disabled={pending}>Save food</button>
+        <button className="btn" type="submit" disabled={pending}>Save food <Arrow /></button>
       </form>
     </Sheet>
   );
@@ -202,7 +203,7 @@ function MealForm({ meal, foods, onClose }: { meal: Meal | null; foods: Food[]; 
             });
           }}
         >
-          Save meal
+          Save meal <Arrow />
         </button>
       </div>
     </Sheet>

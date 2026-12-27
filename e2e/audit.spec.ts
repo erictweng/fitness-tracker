@@ -44,6 +44,7 @@ test("offline queue: a stuck item doesn't block the rest; Retry/Discard; cleared
   const ctx = await browser.newContext({ timezoneId: LA, viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await signIn(page, U);
+  await page.goto("/foods");
   const today = await page.evaluate(() => document.querySelector<HTMLInputElement>("input[name=date]")!.value);
   const item = (name: string, kcal: number) => {
     const id = crypto.randomUUID();

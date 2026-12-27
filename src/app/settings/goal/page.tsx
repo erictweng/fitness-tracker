@@ -12,7 +12,7 @@ export default async function GoalPage() {
   return (
     <main className="page">
       <PageHeader title="Goal & body" back={{ href: "/settings", label: "Settings" }} />
-      <section className="card"><GoalForm profile={profile} /></section>
+      <section><GoalForm profile={profile} /></section>
       <TabBar active="settings" />
     </main>
   );

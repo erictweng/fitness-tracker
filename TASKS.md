@@ -83,3 +83,9 @@
 - [x] agent — `e2e/ui.spec.ts` checks tap size, text size and 320px width on every screen
 - [x] Eric — mini heat map to the top of Today; commit and open one PR
 - [ ] Eric — try the preview on a phone, then merge
+
+## Linen look (2026-12-26, branch `textile`)
+- [x] agent — Linen background, light + dark following the phone; stitched heat map squares; serif titles and numbers
+- [x] agent — Cards, filled buttons and boxed fields removed; rows, hairlines and arrows; date as text that opens the picker
+- [x] agent — Fat and carbs, 7/30-day averages, meals moved to Food, five-button bar
+- [ ] Eric — try it on a real iPhone, then merge PR #10

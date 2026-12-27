@@ -16,7 +16,7 @@ export default async function TargetsPage() {
   return (
     <main className="page">
       <PageHeader title="Daily targets" back={{ href: "/settings", label: "Settings" }} />
-      <section className="card"><TargetsForm current={target} suggestion={sugg?.suggestion ?? null} /></section>
+      <section><TargetsForm current={target} suggestion={sugg?.suggestion ?? null} /></section>
       <TabBar active="settings" />
     </main>
   );

@@ -4,7 +4,7 @@ export function heatFill(level: HeatLevel): string {
   if (level === "over") return "var(--warn)";
   if (level === "plain") return "var(--muted)";
   if (level === 0) return "var(--border)";
-  return `color-mix(in srgb, var(--accent) ${[28, 50, 74, 100][level - 1]}%, var(--surface))`;
+  return `color-mix(in srgb, var(--accent) ${[28, 50, 74, 100][level - 1]}%, var(--bg))`;
 }
 
 /** The dot marks "over", so it doesn't depend on telling orange from green. */

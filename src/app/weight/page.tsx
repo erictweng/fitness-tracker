@@ -24,7 +24,7 @@ export default async function WeightPage() {
   const recent = [...weighIns].reverse().slice(0, 30);
   return (
     <main className="page">
-      <PageHeader title="Weight" back={{ href: "/", label: "Today" }} />
+      <PageHeader title="Weight" back={{ href: "/", label: "Calendar" }} />
       <WeightView unit={profile.weight_unit} today={today} points={points} recent={recent} />
       <TabBar active="today" />
     </main>

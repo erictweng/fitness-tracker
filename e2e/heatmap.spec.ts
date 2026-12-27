@@ -61,7 +61,7 @@ test("heat map: levels, gaps, metrics, day details, more than 1,000 entries, onl
   await expect(cell(1)).toHaveAttribute("data-level", "4");
   await expect(cell(2)).toHaveAttribute("data-level", "2");
   await cell(3).click();
-  await expect(detail).toContainText("Protein not entered");
+  await expect(detail).toContainText("Protein N/A");
 
   await map.getByRole("button", { name: "Workouts", exact: true }).click();
   await expect(cell(1)).toHaveAttribute("data-level", "4");
@@ -120,7 +120,7 @@ test("heat map screenshots", async ({ browser }) => {
   }
   await page.setViewportSize({ width: 390, height: 1180 });
   await page.goto("/");
-  await page.getByTestId("mini-heatmap").waitFor();
+  await page.getByTestId("month-heatmap").waitFor();
   await page.screenshot({ path: `${dir}/today-full.png` });
   await ctx.close();
 });
