@@ -83,15 +83,15 @@ test("phone screenshots", async ({ browser }) => {
   await page.getByTestId("pending-banner").waitFor({ state: "detached" });
 
   // M4.5: a workout on Today, and the Claude consent screen.
-  await page.getByTestId("add-workout").click();
+  await page.getByTestId("workouts-line").click();
   const ws = page.getByRole("dialog", { name: "Add workout" });
   await ws.getByLabel("Type").fill("Push day");
   await ws.getByLabel("Minutes").fill("45");
   await ws.getByLabel("Calories burned (optional)").fill("250");
   await ws.getByRole("button", { name: "Save" }).click();
-  await page.getByTestId("workout").waitFor();
-  await page.getByTestId("workouts").scrollIntoViewIfNeeded();
+  await page.getByTestId("workouts-line").filter({ hasText: "Push day" }).click();
   await page.screenshot({ path: `${dir}/10-workouts.png` });
+  await page.keyboard.press("Escape");
   const sb = localSupabaseEnv();
   const reg = await (await fetch(`${sb.API_URL}/auth/v1/oauth/clients/register`, {
     method: "POST",

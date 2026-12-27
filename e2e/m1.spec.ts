@@ -57,7 +57,7 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await expect(page.getByLabel("Protein (g)")).toHaveValue("180");
   await page.getByRole("button", { name: "Start logging" }).click();
   await expect(page.getByTestId("day-title")).toHaveText("Today");
-  await expect(page.getByTestId("kcal-left")).toHaveText(String(expected.kcal));
+  await expect(page.getByTestId("kcal-left")).toHaveText(expected.kcal.toLocaleString("en-US"));
   await page.getByRole("link", { name: "Food", exact: true }).click();
   await expect(page.getByTestId("empty-day")).toBeVisible();
 
@@ -70,9 +70,9 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await expect(page.getByTestId("entry")).toHaveCount(1);
   await addFood(page, { name: "Protein shake", kcal: "300", protein: "40" });
   await expect(page.getByTestId("entry")).toHaveCount(2);
-  await expect(page.getByTestId("kcal-eaten")).toHaveText(`950 eaten / ${expected.kcal}`);
+  await expect(page.getByTestId("kcal-eaten")).toHaveText(`950 eaten / ${expected.kcal.toLocaleString("en-US")}`);
   await page.getByRole("link", { name: "Calendar" }).click();
-  await expect(page.getByTestId("kcal-left")).toHaveText(String(expected.kcal - 950));
+  await expect(page.getByTestId("kcal-left")).toHaveText((expected.kcal - 950).toLocaleString("en-US"));
   await expect(page.getByTestId("protein-left")).toHaveText("92g");
   await expect(page.getByTestId("entry")).toHaveCount(0); // meals are only on Food
   await page.goto("/foods");
@@ -105,7 +105,7 @@ test("user A (LA, lb, cut, 3 AM): onboard, log, 1:30 AM rule, delete + undo", as
   await expect(page.getByTestId("undo-toast")).toBeHidden({ timeout: 7000 });
   await page.reload();
   await expect(page.getByTestId("entry").filter({ hasText: "Typo" })).toHaveCount(0);
-  await expect(page.getByTestId("kcal-eaten")).toHaveText(`950 eaten / ${expected.kcal}`);
+  await expect(page.getByTestId("kcal-eaten")).toHaveText(`950 eaten / ${expected.kcal.toLocaleString("en-US")}`);
 
   // 1:30 AM local on the phone → counts toward the previous day.
   const lateNight = instantAt(serverToday, 1, 30, LA);
@@ -158,6 +158,7 @@ test("user B (NY, kg, bulk → midnight, carbs required) sees only their own dat
   await page.goto("/settings/targets");
   await expect(page.getByTestId("suggested")).toContainText("120 g protein");
   await page.getByRole("link", { name: "Food", exact: true }).click();
+  await expect(page).toHaveURL(/\/foods$/); // + on the screen before it opens the Calendar instead
 
   const sheet = await addFood(page, { name: "Oats", kcal: "300", protein: "10" });
   await expect(sheet.getByText("Required.")).toBeVisible(); // carbs now required

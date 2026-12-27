@@ -1,3 +1,4 @@
+import { Choices } from "@/app/choices";
 import { NavigationLink } from "@/app/navigation-link";
 import { PageHeader } from "@/app/page-header";
 import { TabBar } from "@/app/tab-bar";
@@ -41,7 +42,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
     <main className="page">
       <PageHeader title="History" />
       <Heatmap days={heat} />
-      <nav className="-mb-4 flex gap-5" aria-label="Range">
+      <Choices as="nav" className="-mb-4 flex gap-5" aria-label="Range">
         {[7, 30].map((r) => (
           <NavigationLink
             key={r}
@@ -53,7 +54,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
             {r} days
           </NavigationLink>
         ))}
-      </nav>
+      </Choices>
 
       <BarChart days={days} value={(d) => d.kcal} target={(d) => d.targetKcal} kind="limit" unit="kcal" label="Calories vs target" testId="history-kcal" />
       <BarChart days={days} value={(d) => d.protein} target={(d) => d.targetProtein} kind="goal" unit="g" label="Protein vs target (g)" testId="history-protein" />

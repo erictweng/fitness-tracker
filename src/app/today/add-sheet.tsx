@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
-import { MEALS, type Meal } from "@/lib/domain/day";
-import { macroText, totals } from "@/lib/domain/entries";
+import { useMemo, useRef, useState, type Ref } from "react";
+import { MEAL_LABEL, MEALS, type Meal } from "@/lib/domain/day";
+import { macroText, totals, type Required } from "@/lib/domain/entries";
 import { foodSummary, scaleFood, searchFoods, type Food } from "@/lib/domain/foods";
-import { submitOrQueue } from "@/lib/offline-queue";
 import { Arrow } from "@/app/arrow";
+import type { Failed, Save } from "@/app/saves";
 import { Sheet, type SheetHandle } from "@/app/sheet";
+import { EntryForm } from "./entry-form";
 
 export type Picker = {
   foods: Food[];
@@ -15,24 +16,29 @@ export type Picker = {
   meals: { id: string; name: string; items: { id: string; servings: number; food: Food }[] }[];
 };
 
-const MEAL_LABEL: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
-
 type Props = {
-  userId: string;
+  ref?: Ref<SheetHandle>;
   picker: Picker;
+  required: Required;
+  draft?: Failed;
   defaultMeal: Meal;
   logDate: () => string;
+  onSave: (s: Save) => string | null;
   onClose: () => void;
-  onQuickAdd: () => void;
 };
 
-type View = { kind: "pick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: Picker["meals"][number] };
+type View = { kind: "pick" } | { kind: "quick" } | { kind: "food"; food: Food } | { kind: "meal"; meal: Picker["meals"][number] };
 
-export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuickAdd }: Props) {
-  const [view, setView] = useState<View>({ kind: "pick" });
+function viewOf(draft?: Failed): View {
+  if (draft?.food) return { kind: "food", food: draft.food };
+  if (draft?.meal) return { kind: "meal", meal: draft.meal };
+  return { kind: draft ? "quick" : "pick" };
+}
+
+/** One sheet; choosing a food, a meal or Quick add changes what's inside it. */
+export function AddSheet({ ref, picker, required, draft, defaultMeal, logDate, onSave, onClose }: Props) {
+  const [view, setView] = useState<View>(() => viewOf(draft));
   const [q, setQ] = useState("");
-  const sheet = useRef<SheetHandle>(null);
-  const done = () => sheet.current?.close();
   // Recents already show at the top, so the full list only repeats them while searching.
   const results = useMemo(() => {
     const recent = new Set(q ? [] : picker.recents.map((f) => f.id));
@@ -40,7 +46,7 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
   }, [picker, q]);
 
   return (
-    <Sheet ref={sheet} title="Add food" onClose={onClose} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
+    <Sheet ref={ref} view={view.kind} title={view.kind === "quick" ? "Quick add" : "Add food"} onClose={onClose} onBack={view.kind === "pick" ? undefined : () => setView({ kind: "pick" })}>
         {view.kind === "pick" && (
           <>
             <input
@@ -51,7 +57,7 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <button type="button" className="row" onClick={onQuickAdd} data-testid="quick-add">
+            <button type="button" className="row" onClick={() => setView({ kind: "quick" })} data-testid="quick-add">
               Quick add (type numbers) <Arrow className="text-muted" />
             </button>
             {!q && picker.recents.length > 0 && (
@@ -84,8 +90,9 @@ export function AddSheet({ userId, picker, defaultMeal, logDate, onClose, onQuic
           </>
         )}
 
-        {view.kind === "food" && <FoodAmount userId={userId} food={view.food} defaultMeal={defaultMeal} logDate={logDate} onDone={done} />}
-        {view.kind === "meal" && <MealConfirm userId={userId} meal={view.meal} defaultMeal={defaultMeal} logDate={logDate} onDone={done} />}
+        {view.kind === "quick" && <EntryForm required={required} initial={null} draft={draft?.kind === "entry" ? draft : undefined} defaultMeal={defaultMeal} logDate={logDate} onSave={onSave} allowSaveAsFood />}
+        {view.kind === "food" && <FoodAmount food={view.food} draft={draft?.food === view.food ? draft : undefined} defaultMeal={defaultMeal} logDate={logDate} onSave={onSave} />}
+        {view.kind === "meal" && <MealConfirm meal={view.meal} draft={draft?.meal === view.meal ? draft : undefined} defaultMeal={defaultMeal} logDate={logDate} onSave={onSave} />}
     </Sheet>
   );
 }
@@ -102,7 +109,7 @@ function List({ title, testId, children }: { title: string; testId: string; chil
 function FoodRow({ food, onPick }: { food: Food; onPick: () => void }) {
   return (
     <li>
-      <button type="button" className="flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
+      <button type="button" className="press flex min-h-11 w-full flex-col justify-center py-2 text-left" onClick={onPick} data-testid="food-option">
         <span>{food.name}</span>
         <span className="text-xs text-muted">{foodSummary(food)}</span>
       </button>
@@ -121,30 +128,27 @@ function MealSelect({ value, onChange }: { value: Meal; onChange: (m: Meal) => v
   );
 }
 
-function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: string; food: Food; defaultMeal: Meal; logDate: () => string; onDone: () => void }) {
-  const [unit, setUnit] = useState<"servings" | "grams">("servings");
-  const [qty, setQty] = useState("1");
-  const [meal, setMeal] = useState<Meal>(defaultMeal);
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const id = useRef<string | null>(null);
+type StepProps = { draft?: Failed; defaultMeal: Meal; logDate: () => string; onSave: (s: Save) => string | null };
+const field = (draft: Failed | undefined, k: string) => (draft ? String(draft.fd.get(k) ?? "") : "");
+const reason = (draft?: Failed) => (draft ? draft.message ?? Object.values(draft.errors)[0] ?? null : null);
+
+function FoodAmount({ food, draft, defaultMeal, logDate, onSave }: StepProps & { food: Food }) {
+  const [unit, setUnit] = useState<"servings" | "grams">(field(draft, "unit") === "grams" ? "grams" : "servings");
+  const [qty, setQty] = useState(field(draft, "qty") || "1");
+  const [meal, setMeal] = useState<Meal>((field(draft, "meal") as Meal) || defaultMeal);
+  const [err, setErr] = useState<string | null>(reason(draft));
+  const sent = useRef(false);
   const preview = scaleFood(food, unit === "grams" ? { grams: Number(qty) } : { servings: Number(qty) });
 
   function add() {
     if (!preview) { setErr(unit === "grams" ? "Enter grams above 0." : "Enter 0.1–100 servings."); return; }
-    id.current ??= crypto.randomUUID();
+    if (sent.current) return;
+    const id = field(draft, "id") || crypto.randomUUID(), log_date = field(draft, "log_date") || logDate();
     const fd = new FormData();
-    fd.set("id", id.current);
-    fd.set("food_id", food.id);
-    fd.set("unit", unit);
-    fd.set("qty", qty);
-    fd.set("meal", meal);
-    fd.set("log_date", logDate());
-    start(async () => {
-      const out = await submitOrQueue(userId, "food", fd, { name: food.name, kcal: preview.kcal, meal, log_date: String(fd.get("log_date")) });
-      if (out.status !== "error") onDone();
-      else setErr(out.result.message ?? Object.values(out.result.errors ?? {})[0] ?? "Couldn't log it.");
-    });
+    for (const [k, v] of Object.entries({ id, food_id: food.id, unit, qty, meal, log_date })) fd.set(k, v);
+    const no = onSave({ kind: "food", fd, food, name: food.name, rows: [{ ...preview, id, meal, log_date, name: food.name, source: "app", notes: null }] });
+    if (no) setErr(no);
+    else sent.current = true;
   }
 
   return (
@@ -182,32 +186,28 @@ function FoodAmount({ userId, food, defaultMeal, logDate, onDone }: { userId: st
       </p>
       <MealSelect value={meal} onChange={setMeal} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
-      <button type="button" className="btn" onClick={add} disabled={pending}>{pending ? "Adding…" : "Add"} <Arrow /></button>
+      <button type="button" className="btn" onClick={add}>Add <Arrow /></button>
     </div>
   );
 }
 
-function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: string; meal: Picker["meals"][number]; defaultMeal: Meal; logDate: () => string; onDone: () => void }) {
-  const [slot, setSlot] = useState<Meal>(defaultMeal);
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const ids = useRef<string[] | null>(null);
+function MealConfirm({ meal, draft, defaultMeal, logDate, onSave }: StepProps & { meal: Picker["meals"][number] }) {
+  const [slot, setSlot] = useState<Meal>((field(draft, "meal") as Meal) || defaultMeal);
+  const [err, setErr] = useState<string | null>(reason(draft));
+  const sent = useRef(false);
   const rows = meal.items.map((i) => ({ ...i, scaled: scaleFood(i.food, { servings: i.servings })! }));
   const kcal = Math.round(rows.reduce((s, r) => s + r.scaled.kcal, 0));
   const t = totals(rows.map((r) => ({ ...r.scaled, kcal: r.scaled.kcal })));
 
   function log() {
-    ids.current ??= meal.items.map(() => crypto.randomUUID());
+    if (sent.current) return;
+    const ids = field(draft, "ids") ? field(draft, "ids").split(",") : meal.items.map(() => crypto.randomUUID());
+    const log_date = field(draft, "log_date") || logDate();
     const fd = new FormData();
-    fd.set("meal_id", meal.id);
-    fd.set("ids", ids.current.join(","));
-    fd.set("meal", slot);
-    fd.set("log_date", logDate());
-    start(async () => {
-      const out = await submitOrQueue(userId, "meal", fd, { name: meal.name, kcal, meal: slot, log_date: String(fd.get("log_date")) });
-      if (out.status !== "error") onDone();
-      else setErr(out.result.message ?? "Couldn't log the meal.");
-    });
+    for (const [k, v] of Object.entries({ meal_id: meal.id, ids: ids.join(","), meal: slot, log_date })) fd.set(k, v);
+    const no = onSave({ kind: "meal", fd, meal, name: meal.name, rows: rows.map((r, i) => ({ ...r.scaled, id: ids[i], meal: slot, log_date, name: r.food.name, source: "app", notes: null })) });
+    if (no) setErr(no);
+    else sent.current = true;
   }
 
   return (
@@ -227,7 +227,7 @@ function MealConfirm({ userId, meal, defaultMeal, logDate, onDone }: { userId: s
       <p className="text-sm tabular-nums">Total {kcal} kcal · protein {macroText(t.protein, t.missingProtein, t.count)}</p>
       <MealSelect value={slot} onChange={setSlot} />
       {err && <p role="alert" className="text-sm text-warn">{err}</p>}
-      <button type="button" className="btn" onClick={log} disabled={pending}>{pending ? "Logging…" : "Log meal"} <Arrow /></button>
+      <button type="button" className="btn" onClick={log}>Log meal <Arrow /></button>
     </div>
   );
 }

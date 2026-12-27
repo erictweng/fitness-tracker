@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { localSupabaseEnv } from "./local-env";
-import { admin, onboard, resetUser, signIn, userId } from "./helpers";
+import { admin, onboard, resetUser, signIn, userId, openWorkouts } from "./helpers";
 
 // The Claude connector end to end against the real local Supabase OAuth 2.1 server:
 // dynamic client registration → consent page → code + PKCE → token → MCP tools → revoke.
@@ -158,11 +158,12 @@ test("Claude connects, logs food/weight/workout, edits; Today matches; no duplic
   expect(day.workouts).toHaveLength(1);
   await page.reload();
   await expect(page.getByTestId("kcal-eaten")).toContainText("310 eaten");
-  await expect(page.getByTestId("kcal-left")).toHaveText(String(day.left.kcal));
+  await expect(page.getByTestId("kcal-left")).toHaveText(day.left.kcal.toLocaleString("en-US"));
   expect(Number(leftBefore.replace(/[^\d-]/g, "")) - 310).toBe(day.left.kcal);
   await page.goto("/foods");
   await expect(page.getByTestId("entry")).toContainText("via Claude");
   await page.goto("/");
+  await openWorkouts(page);
   await expect(page.getByTestId("workout")).toContainText("Push day");
   await expect(page.getByTestId("workout")).toContainText("via Claude");
   await expect(page.getByTestId("burned")).toContainText("Burned 250 kcal · not added to your calorie target");
@@ -234,7 +235,7 @@ test("workouts in the app: add, edit, delete + undo; target unchanged", async ({
   const page = await ctx.newPage();
   await signIn(page, K);
   const left = await page.getByTestId("kcal-left").innerText();
-  await page.getByTestId("add-workout").click();
+  await page.getByTestId("workouts-line").click();
   const sheet = page.getByRole("dialog", { name: "Add workout" });
   await sheet.getByLabel("Type").fill("5k run");
   await sheet.getByLabel("Minutes").fill("0");
@@ -244,22 +245,24 @@ test("workouts in the app: add, edit, delete + undo; target unchanged", async ({
   await sheet.getByLabel("Calories burned (optional)").fill("320");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByTestId("workout")).toContainText("5k run");
+  await expect(page.getByTestId("workouts-line")).toContainText("5k run · 28 min");
   await expect(page.getByTestId("kcal-left")).toHaveText(left);
 
+  await openWorkouts(page);
   await page.getByTestId("workout").click();
   const edit = page.getByRole("dialog", { name: "Edit workout" });
   await edit.getByLabel("Minutes").fill("30");
   await edit.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByTestId("workout")).toContainText("30 min");
+  await expect(page.getByTestId("workouts-line")).toContainText("30 min");
 
+  await openWorkouts(page);
   await page.getByTestId("workout").click();
   await page.getByRole("dialog", { name: "Edit workout" }).getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByTestId("workout")).toHaveCount(0);
+  await expect(page.getByTestId("workouts-line")).toContainText("Add one");
   await page.getByTestId("workout-undo").getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByTestId("workout")).toHaveCount(1);
+  await expect(page.getByTestId("workouts-line")).toContainText("5k run");
   await page.reload();
-  await expect(page.getByTestId("workout")).toContainText("30 min");
+  await expect(page.getByTestId("workouts-line")).toContainText("30 min");
   const { data } = await admin.from("workouts").select("source, minutes, kcal").eq("user_id", await userId(K)).is("deleted_at", null);
   expect(data).toEqual([{ source: "app", minutes: 30, kcal: 320 }]);
   await ctx.close();

@@ -45,7 +45,7 @@ test("on slow signal: taps add up, the ring moves at once, old numbers fade, foo
     await expect(header(page)).toContainText(longDate(back(i)), { timeout: 400 });
   }
   await expect(moving(page)).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Totals" })).toHaveCSS("opacity", "0.2");
+  await expect(page.getByTestId("totals").locator(".day-data")).toHaveCSS("opacity", "0.2");
   await expect(page.getByTestId("kcal-eaten")).toContainText("300 eaten", { timeout: 15_000 });
   await expect(moving(page)).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`date=${back(3)}$`));
@@ -55,8 +55,8 @@ test("on slow signal: taps add up, the ring moves at once, old numbers fade, foo
   if (target) {
     const cell = page.locator(`[data-testid=month-heatmap] [data-date="${target}"]`);
     await cell.click();
-    await expect(cell).toHaveClass(/ring-2/, { timeout: 400 });
-    await expect(page.locator("[data-testid=month-heatmap] .ring-2")).toHaveCount(1);
+    await expect(page.getByTestId("day-ring")).toHaveAttribute("data-day", target, { timeout: 400 });
+    await expect(page.getByTestId("day-ring")).toHaveCount(1);
     await expect(moving(page)).toHaveCount(0, { timeout: 15_000 });
   }
 

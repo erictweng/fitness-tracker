@@ -22,6 +22,9 @@ export function totals(entries: EntryLike[]): Totals {
   return { ...t, kcal: Math.round(t.kcal), protein: r1(t.protein), fat: r1(t.fat), carbs: r1(t.carbs) };
 }
 
+/** 1520 → "1,520" */
+export const kcalText = (n: number) => Math.round(n).toLocaleString("en-US");
+
 /** "30g"; "≥30g" when some entries left it blank (they could have eaten more); "N/A" when all did. */
 export function macroText(known: number, missing: number, count: number): string {
   if (count > 0 && missing === count) return "N/A";

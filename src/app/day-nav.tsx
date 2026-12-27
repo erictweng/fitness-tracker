@@ -33,7 +33,7 @@ export function DayScreen({ base, date, today, children }: { base: Nav["base"]; 
   const moving = wanted !== date;
   return (
     <DayContext value={{ base, date, today, wanted, go, href }}>
-      <main className="page" data-moving={moving || undefined} aria-busy={moving}>
+      <main className={base === "/" ? "page page-day page-fit" : "page page-day"} data-moving={moving || undefined} aria-busy={moving}>
         {children}
         {moving && <LoadingPill />}
       </main>

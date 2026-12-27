@@ -37,7 +37,7 @@ export default async function SettingsPage() {
         <ul key={rows[0].href} className="rows">
           {rows.map((r) => (
             <li key={r.href}>
-              <NavigationLink href={r.href} className="row">
+              <NavigationLink href={r.href} prefetch className="row">
                 <span className="shrink-0">{r.label}</span>
                 <span className="flex min-w-0 items-center gap-2 text-sm text-muted"><span className="truncate tabular-nums">{r.value}</span> <Arrow /></span>
               </NavigationLink>

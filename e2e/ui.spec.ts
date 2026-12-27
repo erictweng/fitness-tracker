@@ -167,7 +167,7 @@ test("heat map: slide across to pick days; over days carry a mark; picking a dat
   // Calendar and Food stay on the same day; tapping the tab you're in goes back to today.
   await page.getByRole("link", { name: "Calendar" }).click();
   await expect(page).toHaveURL(new RegExp(`/\\?date=${over}$`));
-  await expect(page.getByTestId("kcal-eaten")).toContainText("3500 eaten");
+  await expect(page.getByTestId("kcal-eaten")).toContainText("3,500 eaten");
   await page.getByRole("link", { name: "Food", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/foods\\?date=${over}$`));
   await page.getByRole("link", { name: "Food", exact: true }).click();
@@ -220,7 +220,7 @@ test("month heat map: covers the month on screen; tap or slide to open a day", a
   const cell = (d: string) => map.locator(`[data-date="${d}"]`);
 
   // The current month: today is ringed, later days are only outlines.
-  await expect(cell(today())).toHaveClass(/ring-2/);
+  await expect(page.getByTestId("day-ring")).toHaveAttribute("data-day", today());
   const levels = await map.locator("[data-date]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-date")!, e.getAttribute("data-level")!]));
   for (const [d, level] of levels) expect(level === "future", d).toBe(d > today());
 
@@ -229,12 +229,14 @@ test("month heat map: covers the month on screen; tap or slide to open a day", a
   await expect(cell("2026-10-31")).toHaveAttribute("data-level", "4");
   await expect(cell("2026-10-05")).toHaveAttribute("data-level", "over");
 
-  // Tap opens the day, and leaves the averages.
+  // Tap opens the day and keeps the numbers you chose.
   await page.getByRole("button", { name: "7-day avg" }).click();
   await expect(page.getByTestId("averages")).toBeVisible();
   await cell("2026-10-05").click();
   await expect(page).toHaveURL(/date=2026-10-05$/);
-  await expect(page.getByTestId("kcal-eaten")).toHaveText("2500 eaten / 2000");
+  await expect(page.getByRole("button", { name: "7-day avg" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await expect(page.getByTestId("kcal-eaten")).toHaveText("2,500 eaten / 2,000");
 
   // Slide: reads each day on the way, opens the one you let go on.
   const at = async (d: string) => { const b = (await cell(d).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };

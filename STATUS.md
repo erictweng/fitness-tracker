@@ -4,7 +4,8 @@ Updated 2026-12-26. Live at https://fitness-tracker-vert-three.vercel.app
 
 - M0–M4, M4.5 (Claude connector + workouts), consent lock-down, audit fixes, privacy page: done and live.
 - **History heat map + UI polish (all 15 audit items)** on branch `ui-polish`, one PR, waiting for Eric to merge (merging deploys). No migration. 128 unit tests and 40 e2e pass (3 are screenshot runs). Not tried on a real iPhone yet.
-- **Speed fixes (audit items 1-9, 11, 13)** in their own PR from branch `speed`, waiting for Eric. No migration. 134 unit tests and 47 e2e pass. Not tried on a real iPhone or on the hosted app.
+- **Calendar on one screen, steady Day/7/30 switch, motion and instant saves (audit 1-9, 11, 12)** on branch `calendar-fit`, PR open, waiting for Eric to say merge. Measured at 60fps in visible Chrome and WebKit windows. No migration. Not tried on a real iPhone.
+- **Speed fixes (audit items 1-9, 11, 13)** merged in PR #12 and live (2026-12-27). No migration. 134 unit tests and 47 e2e pass. Not tried on a real iPhone or signed in on the live site.
 - **Linen look (text and arrows, light + dark)** merged in PR #10 with the heat map and UI polish (2026-12-27). No migration. 132 unit tests and 40 e2e pass (plus 3 opt-in screenshot runs). Not tried on a real iPhone yet.
 - **M5 WHOOP** merged (PR #8), navigation speed-up merged (PR #9). WHOOP needs migration `0007_m5_whoop.sql` in the hosted DB; WHOOP app + Vercel env vars already set up (docs/WHOOP.md).
 - Verified: 117 unit tests, migration/RLS checks (incl. WHOOP token lock-down), 31 Playwright e2e on local Supabase + a fake WHOOP, mutation-checked (refresh-token rotation, CSRF state).

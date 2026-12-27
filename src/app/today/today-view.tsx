@@ -36,9 +36,10 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
     <DayScreen base="/" date={date} today={today}>
       <DayHeader />
 
-      <DaySummary date={date} totals={totals(entries)} target={target} trend={trend} />
+      <DaySummary date={date} entries={entries} target={target} trend={trend} />
 
-      <div className="rows day-data">
+      <div className="rows day-data shrink-0">
+        {suggestion && <SuggestionCard {...suggestion} />}
         <NavigationLink href="/weight" prefetch className="row" data-testid="weight-line">
           <span>Weight</span>
           <span className="flex items-center gap-2 text-sm tabular-nums">
@@ -47,11 +48,9 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
           </span>
         </NavigationLink>
         {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
+        <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
       </div>
       {whoop.connected && isToday && <WhoopAutoSync />}
-      {suggestion && <SuggestionCard {...suggestion} />}
-
-      <WorkoutsCard key={date} workouts={workouts} date={date} whoopBurn={whoop.day?.kcal ?? null} />
       <DayLog
         tab="today"
         userId={profile.user_id}
@@ -76,18 +75,11 @@ function EnergyLine({ eaten, day, isToday }: { eaten: number; day: DayRow | null
   else text = `Burned ${burned.toLocaleString("en-US")} kcal${day.in_progress ? " so far" : ""}`;
   return (
     <section className="row" data-testid="energy" aria-label="WHOOP energy">
-      <span className="flex min-w-0 flex-col">
-        <span className="text-sm text-muted">WHOOP</span>
-        <span className="tabular-nums" data-testid="whoop-burned">{text}</span>
+      <span>WHOOP</span>
+      <span className="text-right text-sm tabular-nums">
+        <span data-testid="whoop-burned">{text}</span>
+        {net !== null && <> · net <span className={net > 0 ? "text-warn" : ""} aria-label={`${net}, eaten minus burned`} data-testid="net-kcal">{net > 0 ? `+${net}` : net}</span></>}
       </span>
-      {net !== null && (
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="text-sm text-muted">Eaten − burned</span>
-          <span className={`font-serif text-lg tabular-nums ${net > 0 ? "text-warn" : ""}`} data-testid="net-kcal">
-            {net > 0 ? `+${net}` : net}
-          </span>
-        </span>
-      )}
     </section>
   );
 }

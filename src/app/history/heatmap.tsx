@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Arrow } from "@/app/arrow";
+import { Choices } from "@/app/choices";
 import { NavigationLink } from "@/app/navigation-link";
 import { heatLevel, heatText, type HeatDay, type HeatLevel, type HeatMetric } from "@/lib/domain/heatmap";
 import { heatFill, OverDot } from "./heat-square";
@@ -60,11 +61,11 @@ export function Heatmap({ days }: { days: HeatDay[] }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="heatmap-title" data-testid="heatmap">
       <h2 id="heatmap-title" className="text-xl">Last {weeks.length} weeks</h2>
-      <div className="-mt-2 flex gap-5" role="group" aria-label="Heat map shows">
+      <Choices className="-mt-2 flex gap-5" role="group" aria-label="Heat map shows">
         {METRICS.map((m) => (
           <button key={m.id} type="button" aria-pressed={m.id === metric} onClick={() => setMetric(m.id)} className="choice">{m.label}</button>
         ))}
-      </div>
+      </Choices>
 
       <div className="flex gap-[3px]">
         <div className="flex w-7 shrink-0 flex-col gap-[3px] pt-4 text-[11px] text-muted" aria-hidden>
