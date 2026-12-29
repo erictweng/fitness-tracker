@@ -7,7 +7,8 @@ Newest first. Earlier decisions are in SPEC.md.
   ([docs/IMPORT.md](docs/IMPORT.md)); no AI and no cost. One review screen, then all rows or none, and an undo that keeps what was changed since.
   The log tables don't change: each import remembers the ids it added (`imports`, migration 0010). A row's id comes from the person and the
   row, so importing again adds only what's new. Days the file calls incomplete and days already logged in the app are left out unless chosen,
-  because a half-logged day pulls the averages down and the same meal could count twice.
+  because a half-logged day pulls the averages down and the same meal could count twice. Anything unclear is listed, never guessed, and
+  the import saves exactly the rows that were on screen or nothing.
 
 - **2026-12-29 — ChatGPT and Codex can connect (Derek):** same connector and the same limits as Claude. Entries say which app
   logged them. We tell the apps apart by where they send the user back. Claude Code and Codex both go back to your own computer,

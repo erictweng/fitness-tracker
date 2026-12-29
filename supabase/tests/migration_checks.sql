@@ -469,8 +469,7 @@ declare
   foods jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b1","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:00Z","meal":"lunch","name":"One","kcal":510.04,"protein_g":31.5,"fat_g":null,"carbs_g":62,"notes":"1 bowl"},
                     {"id":"00000000-0000-0000-0000-0000000000b2","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:01Z","meal":"dinner","name":"Two","kcal":300,"protein_g":null,"fat_g":null,"carbs_g":null,"notes":null},
                     {"id":"00000000-0000-0000-0000-0000000000b3","log_date":"2026-10-02","logged_at":"2026-10-02T12:00:00Z","meal":"snack","name":"Three","kcal":100,"protein_g":1,"fat_g":1,"carbs_g":1,"notes":null}]';
-  weights jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b4","log_date":"2026-10-01","weight_kg":82.5},{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70},
-                     {"id":"00000000-0000-0000-0000-0000000000b6","log_date":"2026-10-03","weight_kg":83}]';
+  weights jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b4","log_date":"2026-10-01","weight_kg":82.5},{"id":"00000000-0000-0000-0000-0000000000b6","log_date":"2026-10-03","weight_kg":83}]';
   goals jsonb := '[{"effective_from":"2026-10-01","kcal":2300,"protein_g":140}]';
   bad jsonb;
   a uuid := '00000000-0000-0000-0000-0000000000c1';
@@ -486,15 +485,30 @@ begin
   end loop;
   assert (select (count(*), (select count(*) from public.imports)) = ((select e from counts), 0::bigint) from public.entries), 'a failed import leaves nothing';
 
+  -- A weight for a day that has one by now, and nothing is saved either.
+  begin
+    perform public.import_log(a, foods, weights || '[{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70}]', goals);
+    raise exception 'an out-of-date review should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  assert (select count(*) from public.targets) = (select t from counts) and (select count(*) from public.entries) = (select e from counts), 'an out-of-date review leaves nothing';
+
   assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'import counts';
   assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'a retry says the same';
   assert (select count(*) - (select e from counts) from public.entries) = 3, 'a retry adds nothing';
   assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'the weight typed in the app stays';
   assert (select (source, fat_g is null, kcal) = ('app', true, 510.0) from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'saved as the app, unknown fat stays unknown';
   begin
-    perform public.import_log(b, foods, weights, '[]');
-    raise exception 'importing the same file again should add nothing';
-  exception when no_data_found then null;
+    perform public.import_log(b, foods, weights, goals);
+    raise exception 'a second copy of the same review should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  begin
+    perform public.import_log(b, '[]', '[]', '[]');
+    raise exception 'an empty import should fail';
+  exception when invalid_parameter_value then null;
   end;
 
   -- Undo keeps what was changed or deleted since, and takes out the rest.
@@ -508,8 +522,8 @@ begin
   assert (select count(*) - (select t from counts) from public.targets) = 0, 'undo removes the goal';
   assert (select count(*) from public.imports) = 0, 'undo removes the import';
 
-  -- Then the same file brings back only what undo took out.
-  assert public.import_log(b, foods, weights, '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
+  -- What undo took out can come back.
+  assert public.import_log(b, jsonb_build_array(foods->0), jsonb_build_array(weights->0), '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
 end $$;
 -- Someone else sees nothing of it and can't undo it. (They can use the same row ids only if those are free.)
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);

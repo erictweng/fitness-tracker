@@ -1,6 +1,6 @@
 import { addDays, isIsoDate, MEALS, type Meal } from "./day";
 import { MACRO_MAX, NOTES_MAX, type Macros } from "./entries";
-import { lbToKg, type WeightUnit } from "./units";
+import { lbToKg, round1, type WeightUnit } from "./units";
 
 /**
  * Reading a food log out of an Excel file. Works on what the file reader returns, so nothing here opens a file.
@@ -10,7 +10,7 @@ export type Cell = string | number | boolean | Date | null;
 export type Sheet = { sheet: string; data: Cell[][] };
 
 export type ImportFood = Macros & {
-  /** The same row always has the same key, so importing a file again adds only what's new. */
+  /** The same row always has the same key, wherever it sits in the file, so importing again adds only what's new. */
   key: string;
   date: string;
   /** What the file calls the meal; `meal` is null when that says nothing ("Meal"). */
@@ -30,13 +30,15 @@ export type ParsedFile = {
   /** Days the file itself marks as not complete, with its own word for it. */
   incomplete: Record<string, string>;
   goal: Goal | null;
+  /** More tabs that look like a food log. Only the first is read: the others may repeat it. */
+  otherTabs: string[];
 };
 
 export const MAX_ROWS = 5000;
 export const NAME_MAX = 80;
 
 const COLUMNS = {
-  date: /^(date|day)\b/,
+  date: /^(log )?date( .*)?$/,
   food: /^(food|food name|name|item)$/,
   meal: /^meal$/,
   kcal: /^(calories|kcal|energy)$/,
@@ -45,57 +47,65 @@ const COLUMNS = {
   carbs: /^(total )?(carbs?|carbohydrates?)$/,
   portion: /^(portion|serving|serving size|amount|quantity)$/,
   status: /^(day )?status( used)?$/,
-  id: /^(entry )?id$/,
+  id: /^entry id$/,
   notes: /^(notes?|comments?)$/,
   weight: /^(body ?)?weight$/,
   metric: /^metric$/,
   target: /^(target|goal)( low)?$/,
 } as const;
 type Column = keyof typeof COLUMNS;
-type Table = { at: Partial<Record<Column, number>>; unit: string; rows: Cell[][] };
+type Table = { at: Partial<Record<Column, number>>; unit: string; rows: Cell[][]; tab: string };
+/** A heading in brackets with another unit is another thing: "Energy (kJ)" isn't calories. */
+const UNITS: Partial<Record<Column, RegExp>> = { kcal: /^(k?cals?|calories)?$/, protein: /^(g|grams?)?$/, fat: /^(g|grams?)?$/, carbs: /^(g|grams?)?$/, weight: /^(kgs?|lbs?)?$/ };
 
 const text = (c: Cell | undefined) => (c === null || c === undefined || c instanceof Date ? "" : String(c).replace(/\s+/g, " ").trim());
 
-/** The first table in the file with all of these headings. Tables may start a few rows down. */
-function findTable(sheets: Sheet[], need: Column[], without: Column[] = []): Table | null {
-  for (const { data } of sheets) {
+/** The first table in each tab with all of these headings. Tables may start a few rows down. */
+function findTables(sheets: Sheet[], need: Column[], without: Column[] = []): Table[] {
+  return sheets.flatMap(({ sheet: tab, data }) => {
     for (const [i, row] of data.slice(0, 15).entries()) {
       const at: Table["at"] = {};
       let unit = "";
       row.forEach((cell, c) => {
-        const full = text(cell).toLowerCase(), heading = full.replace(/\(.*\)/, "").trim();
+        const full = text(cell).toLowerCase(), heading = full.replace(/\(.*\)/, "").trim(), inBrackets = /\((.*)\)/.exec(full)?.[1].trim() ?? "";
         for (const k of Object.keys(COLUMNS) as Column[]) {
-          if (at[k] !== undefined || !COLUMNS[k].test(heading)) continue;
+          if (at[k] !== undefined || !COLUMNS[k].test(heading) || (UNITS[k] && !UNITS[k].test(inBrackets))) continue;
           at[k] = c;
-          if (k === "weight") unit = /\(\s*(kg|lb)/.exec(full)?.[1] ?? "";
+          if (k === "weight") unit = inBrackets.slice(0, 2);
         }
       });
-      if (need.every((k) => at[k] !== undefined) && !without.some((k) => at[k] !== undefined)) return { at, unit, rows: data.slice(i + 1) };
+      if (need.every((k) => at[k] !== undefined) && !without.some((k) => at[k] !== undefined)) return [{ at, unit, rows: data.slice(i + 1), tab }];
     }
-  }
-  return null;
+    return [];
+  });
 }
 
-/** A date cell, a date stored as Excel's day number, or typed as 2026-09-08 or 9/8/2026. */
+/** A date cell, a date stored as Excel's day number, or typed as 2026-09-08 or 9/8/2026. A time alone isn't a date. */
 export function cellDate(c: Cell | undefined): string | null {
-  if (c instanceof Date) return Number.isNaN(c.getTime()) ? null : c.toISOString().slice(0, 10);
-  if (typeof c === "number") return c >= 20000 && c < 80000 ? addDays("1899-12-30", Math.floor(c)) : null;
+  if (c instanceof Date) return Number.isNaN(c.getTime()) || c.getUTCFullYear() < 2000 ? null : c.toISOString().slice(0, 10);
+  if (typeof c === "number") return c >= 36526 && c < 80000 ? addDays("1899-12-30", Math.floor(c)) : null; // from the year 2000
   const s = text(c), us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
   const iso = us ? `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}` : s.slice(0, 10);
   return isIsoDate(iso) ? iso : null;
 }
 
-/** A number, or null for blank and for text that isn't one. Blank is unknown, never 0. */
+/**
+ * A number with one decimal, as the database keeps it, or null for blank: blank is unknown, never 0. NaN for anything
+ * that can't be read for sure. "1,520" is a thousand; "75,5" could be 75.5 or a typo.
+ */
 function cellNumber(c: Cell | undefined): number | null {
-  const s = typeof c === "number" ? c : text(c).replace(/,/g, "");
-  return s === "" || !Number.isFinite(Number(s)) ? null : Number(s);
+  if (typeof c === "number") return round1(c);
+  if (c instanceof Date) return NaN;
+  const s = text(c);
+  if (s === "") return null;
+  return /^\d+(\.\d+)?$|^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? round1(Number(s.replace(/,/g, ""))) : NaN;
 }
 
-/** "Lunch (~2 p.m.)" → lunch, "Birthday snack" → snack. Null when the word doesn't say which meal. */
+/** "Lunch (around 1)" → lunch, "Birthday snack" → snack. Null when the word doesn't say which meal. */
 export function mealFromLabel(label: string): Meal | null {
   const s = label.toLowerCase();
   if (/breakfast|first meal/.test(s)) return "breakfast";
-  if (/snack|drink|dessert|workout/.test(s) && !/lunch|dinner/.test(s)) return "snack";
+  if (/snack|dessert|workout/.test(s) || (/drink/.test(s) && !/lunch|dinner/.test(s))) return "snack";
   if (/lunch|linner|dim sum|brunch/.test(s)) return "lunch";
   if (/dinner|supper|evening|late meal/.test(s)) return "dinner";
   return MEALS.find((m) => s === m) ?? null;
@@ -107,18 +117,16 @@ const tooBig = (m: Macros) => (Object.keys(MACRO_MAX) as (keyof Macros)[]).some(
 
 /** Everything the file holds that this app can keep. `latest` is the last day that can be logged to. */
 export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): ParsedFile {
-  const out: ParsedFile = { foods: [], weights: [], leftOut: [], incomplete: {}, goal: null };
-  const seen = new Map<string, number>();
-  // The same food twice in a day is real, so a repeated key gets a number instead of being dropped.
-  const unique = (key: string) => {
-    const n = (seen.get(key) ?? 0) + 1;
-    seen.set(key, n);
-    return n === 1 ? key : `${key}#${n}`;
-  };
+  const out: ParsedFile = { foods: [], weights: [], leftOut: [], incomplete: {}, goal: null, otherTabs: [] };
+  const count = (all: string[]) => all.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
 
-  const log = findTable(sheets, ["date", "food", "kcal"]);
+  const [log, ...others] = findTables(sheets, ["date", "food", "kcal"]);
+  out.otherTabs = others.map((t) => t.tab);
+  const ids = count((log?.rows ?? []).map((row) => (log.at.id === undefined ? "" : text(row[log.at.id]))));
+  // The same food twice in a day is real. Rows that are the same in everything are told apart by a number.
+  const same = new Map<string, number>();
   for (const row of log?.rows ?? []) {
-    const cell = (k: Column) => (log!.at[k] === undefined ? null : row[log!.at[k]!]);
+    const cell = (k: Column) => (log.at[k] === undefined ? null : row[log.at[k]!]);
     const date = cellDate(cell("date")), food = text(cell("food")), status = text(cell("status"));
     if (!food && cellNumber(cell("kcal")) === null) continue;
     const skip = (why: string) => out.leftOut.push({ date, name: cut(food || "No name", NAME_MAX), why });
@@ -128,12 +136,15 @@ export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): Par
     if (kcal === null) { skip("No calories"); continue; }
     if (date > latest) { skip("After today"); continue; }
     const macros: Macros = { kcal, protein_g: cellNumber(cell("protein")), fat_g: cellNumber(cell("fat")), carbs_g: cellNumber(cell("carbs")) };
+    if (Object.values(macros).some(Number.isNaN)) { skip("Number not clear"); continue; }
     if (tooBig(macros)) { skip("Number out of range"); continue; }
     const label = text(cell("meal")) || "No meal", notes = [text(cell("portion")), text(cell("notes"))].filter(Boolean).join(". ");
-    const id = text(cell("id"));
+    const id = text(cell("id")), content = JSON.stringify([date, label, food, notes, macros.kcal, macros.protein_g, macros.fat_g, macros.carbs_g]);
+    if (id && ids.get(id)! > 1) { skip("Entry ID used twice"); continue; }
+    if (!id) same.set(content, (same.get(content) ?? 0) + 1);
     out.foods.push({
       ...macros,
-      key: unique((id ? `id:${id}` : `row:${date}|${label}|${kcal}|${food}`).slice(0, 200)),
+      key: id ? JSON.stringify(["id", id]) : JSON.stringify(["row", content, same.get(content)]),
       date,
       label,
       meal: mealFromLabel(label),
@@ -143,28 +154,31 @@ export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): Par
     });
   }
 
-  const weighed = findTable(sheets, ["date", "weight"], ["food"]);
-  const byDay = new Map<string, ImportWeight>();
+  const [weighed] = findTables(sheets, ["date", "weight"], ["food"]);
+  const byDay = new Map<string, ImportWeight & { name: string }>();
   for (const row of weighed?.rows ?? []) {
-    const date = cellDate(row[weighed!.at.date!]), v = cellNumber(row[weighed!.at.weight!]);
-    if (!date || v === null) continue;
-    const kg = Math.round(((weighed!.unit || unit) === "lb" ? lbToKg(v) : v) * 100) / 100;
-    if (date > latest || kg < 30 || kg > 230) out.leftOut.push({ date, name: `Weight ${v}`, why: date > latest ? "After today" : "Number out of range" });
-    else byDay.set(date, { key: `weight:${date}`, date, kg }); // weighed twice in a day: the later row counts
+    const date = cellDate(row[weighed.at.date!]), raw = row[weighed.at.weight!], v = typeof raw === "number" ? raw : cellNumber(raw);
+    if (v === null) continue;
+    const name = `Weight ${text(raw)}`, kg = Math.round(((weighed.unit || unit) === "lb" ? lbToKg(v) : v) * 100) / 100;
+    const why = !date ? "No date" : Number.isNaN(v) ? "Number not clear" : date > latest ? "After today" : kg < 30 || kg > 230 ? "Number out of range" : null;
+    if (why) { out.leftOut.push({ date, name, why }); continue; }
+    const earlier = byDay.get(date!); // weighed twice in a day: the later row counts
+    if (earlier) out.leftOut.push({ date, name: earlier.name, why: "Weighed again that day" });
+    byDay.set(date!, { key: JSON.stringify(["weight", date]), date: date!, kg, name });
   }
-  out.weights = [...byDay.values()];
+  out.weights = [...byDay.values()].map(({ key, date, kg }) => ({ key, date, kg }));
 
-  const days = findTable(sheets, ["date", "status"], ["food", "weight"]);
+  const [days] = findTables(sheets, ["date", "status"], ["food", "weight"]);
   for (const row of days?.rows ?? []) {
-    const date = cellDate(row[days!.at.date!]), status = text(row[days!.at.status!]);
+    const date = cellDate(row[days.at.date!]), status = text(row[days.at.status!]);
     if (date && /partial|untracked|incomplete|cheat|missing|excluded/i.test(status)) out.incomplete[date] = status;
   }
 
-  const goals = findTable(sheets, ["metric", "target"]);
+  const [goals] = findTables(sheets, ["metric", "target"]);
   const goal = (name: RegExp) => {
     const row = goals?.rows.find((r) => name.test(text(r[goals.at.metric!]).toLowerCase()));
-    const v = row ? cellNumber(row[goals!.at.target!]) : null;
-    return v === null ? null : Math.round(v);
+    const v = row ? cellNumber(row[goals.at.target!]) : null;
+    return v === null || Number.isNaN(v) ? null : Math.round(v);
   };
   const kcal = goal(/^(calories|kcal)/), protein_g = goal(/^protein/);
   if (kcal !== null && kcal >= 800 && kcal <= 8000 && protein_g !== null && protein_g >= 0 && protein_g <= 500) out.goal = { kcal, protein_g };
@@ -190,15 +204,16 @@ export type Existing = {
 };
 export type Choices = { incomplete: boolean; appDays: boolean; meals: Record<string, Meal>; goal: "app" | "file" };
 export type FoodWithId = ImportFood & { id: string };
+export type WeightWithId = ImportWeight & { id: string };
 
 export type Plan = {
   foods: FoodWithId[];
-  weights: ImportWeight[];
+  weights: WeightWithId[];
   /** Meal words we can't place, with how many foods use each. */
   askMeal: { label: string; count: number }[];
   already: number;
   weighedAlready: number;
-  /** Held back unless chosen: on days the file calls incomplete, and on days that already have the app's own food. */
+  /** Held back unless chosen: on days the file calls incomplete, and on days that already have the app's own food. A food can be in both. */
   incomplete: FoodWithId[];
   appDays: FoodWithId[];
   /** The file's goal, from these days on. */
@@ -208,7 +223,7 @@ export type Plan = {
 };
 
 /** What pressing Import will do, given the file, what the app has and what was chosen on the screen. */
-export function planImport(file: ParsedFile, foods: FoodWithId[], have: Existing, today: string, pick: Choices): Plan {
+export function planImport(file: ParsedFile, foods: FoodWithId[], weights: WeightWithId[], have: Existing, today: string, pick: Choices): Plan {
   const fromFile = new Set(foods.map((f) => f.id)), there = new Set(have.entries.map((e) => e.id));
   // Days with food that didn't come from this file: adding the file's version as well could count a meal twice.
   const own = new Set(have.entries.filter((e) => !e.deleted && !fromFile.has(e.id)).map((e) => e.log_date));
@@ -219,16 +234,16 @@ export function planImport(file: ParsedFile, foods: FoodWithId[], have: Existing
       plan.already += 1;
       continue;
     }
-    const held = own.has(f.date) ? "appDays" : file.incomplete[f.date] ? "incomplete" : null;
-    if (held) plan[held].push(f);
-    if (held && !pick[held]) continue;
+    const held = [own.has(f.date) && "appDays", file.incomplete[f.date] && "incomplete"].filter((x) => x === "appDays" || x === "incomplete");
+    for (const why of held) plan[why].push(f);
+    if (held.some((why) => !pick[why])) continue;
     if (!f.meal) ask.set(f.label, (ask.get(f.label) ?? 0) + 1);
     plan.foods.push({ ...f, meal: f.meal ?? pick.meals[f.label] ?? null });
   }
   plan.askMeal = [...ask].map(([label, count]) => ({ label, count }));
   const weighed = new Set(have.weighDays);
-  plan.weights = file.weights.filter((w) => !weighed.has(w.date));
-  plan.weighedAlready = file.weights.length - plan.weights.length;
+  plan.weights = weights.filter((w) => !weighed.has(w.date));
+  plan.weighedAlready = weights.length - plan.weights.length;
 
   const goal = file.goal, first = [...plan.foods, ...plan.weights].map((r) => r.date).sort()[0];
   if (goal) {
@@ -243,14 +258,14 @@ export function planImport(file: ParsedFile, foods: FoodWithId[], have: Existing
   return plan;
 }
 
-export type DayTotal = { date: string; count: number; kcal: number };
-
-/** Foods per day, oldest first, to check against the file. */
-export function dayTotals(foods: { date: string; kcal: number }[]): DayTotal[] {
-  const days = new Map<string, DayTotal>();
+/** Foods per day with the day's calories, oldest first, to check against the file. */
+export function dayTotals<F extends { date: string; kcal: number }>(foods: F[]): { date: string; kcal: number; foods: F[] }[] {
+  const days = new Map<string, { date: string; kcal: number; foods: F[] }>();
   for (const f of foods) {
-    const d = days.get(f.date) ?? { date: f.date, count: 0, kcal: 0 };
-    days.set(f.date, { date: f.date, count: d.count + 1, kcal: d.kcal + f.kcal });
+    const d = days.get(f.date) ?? { date: f.date, kcal: 0, foods: [] };
+    d.kcal += f.kcal;
+    d.foods.push(f);
+    days.set(f.date, d);
   }
   return [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }

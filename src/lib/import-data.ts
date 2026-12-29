@@ -29,10 +29,10 @@ export async function existingBetween(supabase: SupabaseClient, from: string, to
   };
 }
 
-export type PastImport = { id: string; at: string; foods: number; weights: number };
+export type PastImport = { id: string; at: string; foods: number; weights: number; goals: number };
 
 /** Imports that can still be undone, newest first. */
 export async function pastImports(supabase: SupabaseClient): Promise<PastImport[]> {
-  const rows = must(await supabase.from("imports").select("id, created_at, entry_ids, weigh_in_ids").order("created_at", { ascending: false }).limit(20), "imports") ?? [];
-  return rows.map((r) => ({ id: r.id, at: r.created_at, foods: r.entry_ids.length, weights: r.weigh_in_ids.length }));
+  const rows = must(await supabase.from("imports").select("id, created_at, entry_ids, weigh_in_ids, target_ids").order("created_at", { ascending: false }).limit(100), "imports") ?? [];
+  return rows.map((r) => ({ id: r.id, at: r.created_at, foods: r.entry_ids.length, weights: r.weigh_in_ids.length, goals: r.target_ids.length }));
 }

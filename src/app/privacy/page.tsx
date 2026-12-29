@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <Section title="What we store">
         <li>Your email address (from Google sign-in).</li>
         <li>The settings and body stats you enter: sex, birth date, height, activity level, goal, units, time zone.</li>
-        <li>What you log: food entries and notes, saved foods and meals, weigh-ins, workouts and your daily targets. An Excel file you import is read on your device; we store only the rows you add.</li>
+        <li>What you log: food entries and notes, saved foods and meals, weigh-ins, workouts and your daily targets. An Excel file you import is read on your device; we store only the rows you add, and which import they came from so you can undo it.</li>
         <li>If you connect a fitness tracker (for example WHOOP): the daily calories burned and workouts it shares, plus the access token needed to fetch them.</li>
       </Section>
 

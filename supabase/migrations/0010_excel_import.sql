@@ -2,7 +2,7 @@
 -- Run before deploying the code that uses it; it changes nothing the live code uses.
 --
 -- * imports: one row per import, with the ids of what it added. Undo needs nothing on the log tables themselves.
--- * import_log(): all rows or none. A row that is already there is left alone, whoever added it.
+-- * import_log(): exactly the rows that were reviewed, or nothing. If one of them is in the log by now, the review is out of date.
 -- * undo_import(): takes out what the import added, except anything changed since.
 -- * Only the app can do this, never a connected AI app.
 
@@ -65,7 +65,7 @@ begin
     on conflict (id) do nothing returning id
   ) select coalesce(array_agg(id), '{}') into v.entry_ids from added;
 
-  -- One weigh-in per day: the one already in the app stays.
+  -- One weigh-in per day: the one already in the app is never replaced.
   with added as (
     insert into public.weigh_ins (id, log_date, weight_kg)
     select w.id, w.log_date, w.weight_kg from jsonb_to_recordset(p_weights) as w(id uuid, log_date date, weight_kg numeric)
@@ -79,8 +79,11 @@ begin
     returning id
   ) select coalesce(array_agg(id), '{}') into v.target_ids from added;
 
+  if cardinality(v.entry_ids) <> jsonb_array_length(p_foods) or cardinality(v.weigh_in_ids) <> jsonb_array_length(p_weights) then
+    raise exception 'changed_since_review';
+  end if;
   if cardinality(v.entry_ids) + cardinality(v.weigh_in_ids) + cardinality(v.target_ids) = 0 then
-    raise exception 'nothing_new' using errcode = 'P0002';
+    raise exception 'nothing_to_import' using errcode = '22023';
   end if;
   update public.imports set entry_ids = v.entry_ids, weigh_in_ids = v.weigh_in_ids, target_ids = v.target_ids where id = p_id;
   return jsonb_build_object('foods', cardinality(v.entry_ids), 'weights', cardinality(v.weigh_in_ids), 'goals', cardinality(v.target_ids));
