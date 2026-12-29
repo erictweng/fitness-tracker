@@ -118,9 +118,9 @@ test("phone screenshots", async ({ browser }) => {
   await page.goto(auth.toString());
   await page.getByTestId("consent-blocked").waitFor();
   await page.screenshot({ path: `${dir}/13-consent-blocked.png` });
-  await page.goto("/settings/claude");
+  await page.goto("/settings/apps");
   await page.getByTestId("connected-apps").scrollIntoViewIfNeeded();
-  await page.getByTestId("connected-apps").screenshot({ path: `${dir}/12-settings-claude.png` });
+  await page.getByTestId("connected-apps").screenshot({ path: `${dir}/12-settings-ai-apps.png` });
   await ctx.close();
 });
 

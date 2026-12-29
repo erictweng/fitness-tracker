@@ -52,7 +52,7 @@
 - [x] agent — Workouts card on Today (add / edit / delete + Undo); burned calories shown for context only; workouts in export + backups
 - [x] agent — Tests: DB checks for Claude-token limits; e2e of the full OAuth flow, tools, isolation, retries, Disconnect, app workouts
 - [ ] Eric — run `supabase/migrations/0006_m45_claude_workouts.sql` in the hosted SQL Editor
-- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/CLAUDE-CONNECTOR.md)
+- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/AI-APPS.md)
 - [ ] Eric — merge the M4.5 PR, then connect Claude and log a real meal
 
 ## Audit fixes (2026-11-14, branch `audit-fixes`)
@@ -121,3 +121,11 @@
 - [x] Derek — approved the look; live on Terra since 2026-12-27
 - [ ] Eric — review and merge the combined branch, `desktop-combined`
 - [x] agent — joined it with #14; phone unchanged, desktop checked at 1024 and 1440
+
+## ChatGPT and Codex (2026-12-29, branch `feat/ai-apps`)
+- [x] agent — ChatGPT's return addresses allowed, look-alikes refused; Codex already fits the local-tool rule
+- [x] agent — Migration 0009: entries say which AI app logged them; same limits for all three
+- [x] agent — Settings → AI apps with steps for each; consent page, privacy policy and docs name all three
+- [x] agent — Tests: address rules, database checks, browser test for the ChatGPT and Codex sign-in
+- [ ] Eric — run `supabase/migrations/0009_ai_apps.sql` in the hosted SQL Editor, then review and merge
+- [ ] Derek — connect the real ChatGPT and Codex and log one food with each

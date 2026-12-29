@@ -2,6 +2,11 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-29 — ChatGPT and Codex can connect (Derek):** same connector and the same limits as Claude. Entries say which app
+  logged them. We tell the apps apart by where they send the user back. Claude Code and Codex both go back to your own computer,
+  so between those two we use the name they give; it only changes the label. Settings → Claude is now AI apps.
+  The WHOOP pull request (#16) uses migration 0008, so this one is 0009; either can go first.
+
 - **2026-12-27 — #14 first, then Derek's desktop work on top (Eric, "Let's do A"):** joined on `desktop-combined`; Derek's branch is untouched.
   Phone screens are the same as #14, pixel for pixel. Where the two disagreed: the phone keeps one line for workouts and the desktop
   gets Derek's list; the reading floats over the month on both; a new suggested target is one line on both.

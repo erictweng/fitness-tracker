@@ -11,6 +11,10 @@ const INSTRUCTIONS = `Fitness Tracker: the user's private food, weight and worko
 - Dates follow the user's day (their day ends at their day-end hour, often 3 AM); omit date for today.
 - You can't delete anything or change targets or settings: tell the user to do that in the app. Fix mistakes with edit_entry.`;
 
+// Apps use these to decide what to confirm with the user. Without openWorldHint: false, ours would count as reaching the open web.
+const READS = { readOnlyHint: true, openWorldHint: false };
+const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
 const id = z.string().optional();
 const date = z.string().optional().describe("YYYY-MM-DD in the user's day. Omit for today.");
 
@@ -40,12 +44,12 @@ export function buildServer(ctx: Ctx) {
     title: "Get a day",
     description: "Totals, target, what's left, entries (with ids for edit_entry), workouts and latest weight for a day.",
     inputSchema: { date },
-    annotations: { readOnlyHint: true },
+    annotations: READS,
   }, (a) => run(() => getDay(ctx, a)));
 
   server.registerTool("log_food", {
     title: "Log food",
-    description: "Log one food item the user ate. Saved immediately and shown in the app as 'via Claude'.",
+    description: "Log one food item the user ate; call once per item. Estimate calories and protein (and fat and carbs when you can) from what they said. Saved immediately, and the app shows which AI app logged it.",
     inputSchema: {
       name: z.string().max(80).describe("Short name, e.g. '2 eggs, scrambled'"),
       ...macros,
@@ -55,7 +59,7 @@ export function buildServer(ctx: Ctx) {
       entry_id: id.describe("New random UUID per item; reuse only when retrying."),
       confirm_large: z.boolean().optional().describe("Only after the user confirms an entry over 5,000 kcal."),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: WRITES,
   }, (a) => run(() => logFood(ctx, a)));
 
   server.registerTool("edit_entry", {
@@ -73,7 +77,7 @@ export function buildServer(ctx: Ctx) {
       notes: z.string().max(280).optional(),
       confirm_large: z.boolean().optional(),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: WRITES,
   }, (a) => run(() => editEntry(ctx, a)));
 
   server.registerTool("log_weight", {
@@ -85,7 +89,7 @@ export function buildServer(ctx: Ctx) {
       date,
       weigh_in_id: id.describe("New random UUID; reuse only when retrying."),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: WRITES,
   }, (a) => run(() => logWeight(ctx, a)));
 
   server.registerTool("log_workout", {
@@ -99,14 +103,14 @@ export function buildServer(ctx: Ctx) {
       date,
       workout_id: id.describe("New random UUID; reuse only when retrying."),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: WRITES,
   }, (a) => run(() => logWorkout(ctx, a)));
 
   server.registerTool("list_recent_foods", {
     title: "List saved foods",
     description: "The user's saved foods (recently used first) and saved meals, with per-serving numbers.",
     inputSchema: { limit: z.number().int().optional() },
-    annotations: { readOnlyHint: true },
+    annotations: READS,
   }, (a) => run(() => listRecentFoods(ctx, a)));
 
   return server;

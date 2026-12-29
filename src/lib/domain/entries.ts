@@ -6,12 +6,15 @@ export type EntryLike = Macros & { deleted_at?: string | null };
 /** Macros sum only the entries that have a value; `missing…` counts the rest (unknown ≠ 0). */
 export type Totals = { kcal: number; protein: number; fat: number; carbs: number; count: number; missingProtein: number; missingFat: number; missingCarbs: number };
 
+/** Who logged it, for the small print. Nothing for the app itself. */
+export const VIA: Partial<Record<string, string>> = { claude: "via Claude", chatgpt: "via ChatGPT", codex: "via Codex", whoop: "via WHOOP" };
+
 /** A logged food as the screens use it. */
 export type EntryRow = Macros & {
   id: string;
   name: string;
   meal: Meal;
-  source: "app" | "claude";
+  source: "app" | "claude" | "chatgpt" | "codex";
   log_date: string;
   notes: string | null;
 };

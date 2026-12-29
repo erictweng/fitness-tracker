@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Privacy policy · Fitness Tracker" };
 
-const UPDATED = "November 14, 2026";
+const UPDATED = "December 29, 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Connected apps">
-        <li><span className="font-medium">Claude:</span> only if you connect it. It can log and read your own entries and correct one; it can&apos;t delete anything or change your settings. Disconnect any time in Settings.</li>
+        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can log and read your own entries and correct one; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
         <li><span className="font-medium">WHOOP and other trackers:</span> only if you connect them. We request read-only access to daily calories burned and workouts, and nothing else. We never write to your tracker. Disconnecting deletes the stored access token.</li>
       </Section>
 

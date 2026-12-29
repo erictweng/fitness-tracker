@@ -379,6 +379,83 @@ do $$ begin
   assert (select source from public.workouts where id = '00000000-0000-0000-0000-0000000000f2') = 'claude', 'claude workout stamped';
 end $$;
 
+-- ---------------------------------------------------------------- 0009: which AI app logged it
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+insert into public.connected_apps (client_id, app) values ('gpt-test', 'chatgpt'), ('codex-test', 'codex');
+insert into public.entries (id, log_date, meal, name, kcal, source)
+  values ('00000000-0000-0000-0000-0000000000a1', '2026-11-21', 'lunch', 'app pretending to be chatgpt', 100, 'chatgpt');
+do $$ begin
+  begin
+    insert into public.connected_apps (client_id, app) values ('x', 'robot');
+    raise exception 'unknown app should fail';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.connected_apps (user_id, client_id, app) values ('00000000-0000-0000-0000-00000000000a', 'x', 'codex');
+    raise exception 'naming an app for someone else should fail';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"gpt-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal, source)
+  values ('00000000-0000-0000-0000-0000000000a2', '2026-11-21', 'lunch', 'via chatgpt', 100, 'claude');
+insert into public.workouts (id, log_date, type, minutes) values ('00000000-0000-0000-0000-0000000000a3', '2026-11-21', 'Row', 20);
+select public.save_weigh_in('00000000-0000-0000-0000-0000000000a4', '2026-11-21', 80, 'app');
+do $$
+declare n int;
+begin
+  -- The limits in 0006 are for every connected app.
+  delete from public.entries where id = '00000000-0000-0000-0000-0000000000a2';
+  get diagnostics n = row_count; assert n = 0, 'chatgpt delete must do nothing';
+  begin
+    update public.entries set deleted_at = now() where id = '00000000-0000-0000-0000-0000000000a2';
+    raise exception 'chatgpt soft-delete should fail';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.targets (effective_from, kcal, protein_g, source) values ('2026-11-21', 3000, 200, 'manual');
+    raise exception 'chatgpt target insert should fail';
+  exception when insufficient_privilege then null;
+  end;
+  -- It can't rename itself or another connection.
+  update public.connected_apps set app = 'claude';
+  get diagnostics n = row_count; assert n = 0, 'a connected app cannot rename a connection';
+  begin
+    insert into public.connected_apps (client_id, app) values ('y', 'claude');
+    raise exception 'a connected app cannot add a connection';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"codex-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000a5', '2026-11-21', 'lunch', 'via codex', 100);
+-- The admin's token with the same client id isn't theirs to name: no row of their own, so Claude.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","client_id":"gpt-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000a6', '2026-11-21', 'lunch', 'other user', 100);
+do $$ begin
+  assert (select count(*) from public.connected_apps) = 0, 'another user sees no connections';
+end $$;
+-- Back in the app: edits keep the name, and the app can't take one on.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+update public.entries set kcal = 120 where id = '00000000-0000-0000-0000-0000000000a2';
+update public.entries set source = 'codex' where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
+reset role;
+do $$ begin
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a1') = 'app', 'app cannot fake chatgpt or codex';
+  assert (select source || '/' || oauth_client_id from public.entries where id = '00000000-0000-0000-0000-0000000000a2') = 'chatgpt/gpt-test', 'chatgpt stamped, kept after app edits';
+  assert (select source from public.workouts where id = '00000000-0000-0000-0000-0000000000a3') = 'chatgpt', 'chatgpt workout stamped';
+  assert (select source from public.weigh_ins where user_id = '00000000-0000-0000-0000-00000000000b' and log_date = '2026-11-21') = 'chatgpt', 'chatgpt weigh-in stamped';
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a5') = 'codex', 'codex stamped';
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a6') = 'claude', 'a connection without a name is Claude';
+  -- Leave no trace for the checks below.
+  delete from public.entries where id::text like '00000000-0000-0000-0000-0000000000a%';
+  delete from public.workouts where id = '00000000-0000-0000-0000-0000000000a3';
+  delete from public.weigh_ins where log_date = '2026-11-21';
+end $$;
+
 -- ---------------------------------------------------------------- M5: WHOOP
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);

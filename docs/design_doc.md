@@ -70,7 +70,7 @@ by hand in the Supabase SQL Editor; they're all safe to run twice.
   - Claude **can't:** delete anything, change your targets or settings, delete your account, act as
     admin, or see anyone else's data. The database enforces this, not just the app.
   - **Disconnect** in Settings cuts Claude off on its very next request.
-  - How to connect: [docs/CLAUDE-CONNECTOR.md](CLAUDE-CONNECTOR.md).
+  - How to connect: [docs/AI-APPS.md](AI-APPS.md).
 
 ### Security hardening (after M4.5)
 - **Only real Claude can connect.** Anyone can register an app *named* "Claude", so the sign-in
