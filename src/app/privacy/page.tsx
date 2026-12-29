@@ -42,7 +42,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Connected apps">
-        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can read your log, targets, saved foods and settings, add entries and correct them; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
+        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can see your name, email and picture, read your log, targets, saved foods and settings, add entries and correct them; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
         <li><span className="font-medium">WHOOP and other trackers:</span> only if you connect them. We request read-only access to daily calories burned and workouts, and nothing else. We never write to your tracker. Disconnecting deletes the stored access token.</li>
       </Section>
 

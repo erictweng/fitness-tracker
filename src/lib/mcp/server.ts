@@ -90,7 +90,7 @@ export function buildServer(ctx: Ctx) {
       date,
       weigh_in_id: id.describe("New random UUID; reuse only when retrying."),
     },
-    annotations: REPLACES,
+    annotations: { ...REPLACES, idempotentHint: false }, // without a date, tomorrow's call is another day
   }, (a) => run(() => logWeight(ctx, a)));
 
   server.registerTool("log_workout", {

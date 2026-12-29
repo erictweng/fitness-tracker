@@ -37,12 +37,16 @@ function returnsTo(raw: string | null | undefined): "claude" | "chatgpt" | "this
 export function aiAppFor(address: string | null | undefined, name?: string | null): AiApp | null {
   const to = returnsTo(address);
   if (to !== "this computer") return to;
-  return /\bcodex\b/i.test(name ?? "") ? "codex" : /\bclaude\b/i.test(name ?? "") ? "claude" : null;
+  // Claude Code adds the connection's name, which can be anything: "Claude Code (codex)". The first one is the tool.
+  return (/\b(claude|codex)\b/i.exec(name ?? "")?.[1].toLowerCase() as AiApp | undefined) ?? null;
 }
 
 export const isOnThisComputer = (address: string) => returnsTo(address) === "this computer";
 
-/** May the browser go here with an answer in the address? For an app allowed earlier, which gets no new question. */
+/**
+ * May the browser go here with an answer in the address? For an app allowed earlier, which gets no new question and
+ * whose name we aren't told. This computer is fine for any of them: the answer doesn't leave it.
+ */
 export function isKnownReturn(raw: string): boolean {
   try {
     const u = new URL(raw);

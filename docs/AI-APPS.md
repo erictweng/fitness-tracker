@@ -12,7 +12,8 @@ Codex, and log food, weight and workouts by talking to it. It runs on the user's
   with a Supabase client scoped to that token, so the usual row-level security applies.
 - The database uses the `client_id` claim (migrations `0006`, `0009`) to:
   - stamp what it writes as `source = 'claude'`, `'chatgpt'` or `'codex'` (shown as "via ChatGPT" on food and workouts; an entry an AI app corrects takes that app's name). The consent page
-    saves which app a connection is in `connected_apps` when the user taps Allow. A connection from before that is Claude.
+    saves which app a connection is in `connected_apps` when the user taps Allow. A connection from before that is Claude
+    (Codex connected back then shows as Claude until it connects again).
     A ChatGPT dot shows as "via ChatGPT": it uses the same connection,
   - block deletes, settings/targets/saved-food changes, account deletion and admin powers for these
     tokens, even if someone calls Supabase directly with one.

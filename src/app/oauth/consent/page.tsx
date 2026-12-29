@@ -10,6 +10,7 @@ const CAN = [
   "Log food you tell it about (it estimates the numbers)",
   "Log your weight and workouts",
   "Read your log, targets, saved foods and settings",
+  "See your name, email and picture",
   "Correct an entry",
 ];
 const ALLOWED = "Claude, ChatGPT and Codex";

@@ -18,7 +18,10 @@ alter table public.connected_apps enable row level security;
 drop policy if exists connected_apps_own on public.connected_apps;
 create policy connected_apps_own on public.connected_apps for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
--- A connected app can't rename itself.
+-- A connected app sees only its own connection (stamp_source reads it), and can't rename itself.
+drop policy if exists connected_apps_oauth_sees_own on public.connected_apps;
+create policy connected_apps_oauth_sees_own on public.connected_apps as restrictive for select to authenticated
+  using (public.oauth_client_id() is null or client_id = public.oauth_client_id());
 drop policy if exists connected_apps_no_oauth_insert on public.connected_apps;
 create policy connected_apps_no_oauth_insert on public.connected_apps as restrictive for insert to authenticated
   with check (public.oauth_client_id() is null);

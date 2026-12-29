@@ -14,6 +14,7 @@ describe("aiAppFor", () => {
     expect(aiAppFor("http://127.0.0.1:5000/callback/abc123", "Codex")).toBe("codex");
     expect(aiAppFor("http://localhost:53682/callback", "Claude Code (fitness)")).toBe("claude");
     expect(aiAppFor("http://[::1]:8080/cb", "Claude")).toBe("claude");
+    expect(aiAppFor("http://localhost:53682/callback", "Claude Code (codex)")).toBe("claude");
     for (const name of ["Some other tool", "Claudette", "", null, undefined]) expect(aiAppFor("http://127.0.0.1:5000/callback", name), String(name)).toBeNull();
     expect(aiAppFor("https://claude.ai/api/mcp/auth_callback", "Codex")).toBe("claude");
     expect(aiAppFor("https://evil.test/callback", "Codex")).toBeNull();

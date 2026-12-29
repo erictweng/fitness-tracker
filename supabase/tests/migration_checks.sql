@@ -419,6 +419,7 @@ begin
     raise exception 'chatgpt target insert should fail';
   exception when insufficient_privilege then null;
   end;
+  assert (select string_agg(client_id, ',') from public.connected_apps) = 'gpt-test', 'a connected app sees only its own connection';
   -- It can't rename itself or another connection.
   update public.connected_apps set app = 'claude';
   get diagnostics n = row_count; assert n = 0, 'a connected app cannot rename a connection';
