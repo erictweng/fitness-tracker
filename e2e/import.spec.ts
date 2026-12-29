@@ -100,7 +100,7 @@ test("import leaves the app's own food and weights alone", async ({ browser }) =
   const meanwhile = crypto.randomUUID();
   await admin.from("entries").insert({ id: meanwhile, user_id: uid, log_date: "2026-09-08", meal: "lunch", name: "Rice, typed", kcal: 510 });
   await page.getByRole("button", { name: "Import 4" }).click();
-  await expect(page.getByTestId("import-outcome")).toContainText("Your log changed while you were checking the file.");
+  await expect(page.getByTestId("import-outcome")).toHaveText("Your log changed while you were checking the file, so this wasn't imported. Choose the file again.");
   expect((await live(uid)).map((e) => e.name)).toEqual(["Rice, typed", "Typed in the app"]);
   await admin.from("entries").delete().eq("id", meanwhile);
   await pick(page);
