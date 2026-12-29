@@ -17,8 +17,8 @@ describe("cells", () => {
     expect(cellDate("2026-09-08")).toBe("2026-09-08");
     expect(cellDate("10/9/2026")).toBe("2026-10-09");
     expect(cellDate("10/9/2026 12:30")).toBe("2026-10-09");
-    expect(cellDate("2026-09-08T12:30:00")).toBe("2026-09-08");
-    for (const bad of [null, "", "Total", "2026-02-30", "13/40/2026", 12, 0.5, new Date("1899-12-31T08:30:00Z"), "1899-12-31", "12/31/1999", 36525, "2026-10-101", "2026-09-08 or so", true]) expect(cellDate(bad), String(bad)).toBeNull();
+    for (const time of ["T12:30:00", " 12:30", " 8:05 PM", "T12:30:00.000Z", "T12:30:00-07:00"]) expect(cellDate(`2026-09-08${time}`), time).toBe("2026-09-08");
+    for (const bad of [null, "", "Total", "2026-02-30", "13/40/2026", 12, 0.5, new Date("1899-12-31T08:30:00Z"), "1899-12-31", "12/31/1999", 36525, "2026-10-101", "2026-09-08 or so", "2026-09-08 12:30 or 2026-09-09", "10/9/2026 12:30 - 13:00", true]) expect(cellDate(bad), String(bad)).toBeNull();
   });
   it("finds the meal in the words people use, and says when it can't", () => {
     for (const [label, meal] of [
@@ -80,6 +80,18 @@ describe("readFile", () => {
     expect(f.weights[0].kg).toBe(77);
     expect(f.otherTabs).toEqual(["Backup", "Old scale"]);
     for (const h of ["Energy (kJ)", "Energy", "Calories (kJ)", "Calories left"]) expect(read({ sheet: "Mine", data: [["Date", "Food", h], [d, "Rice", 2100]] }).foods, h).toEqual([]);
+  });
+  it("takes the plain heading when two could fit, and no date column that means something else", () => {
+    const d = day("2026-09-08"), later = day("2026-09-20");
+    const one = (head: string[], row: Cell[]) => read({ sheet: "Mine", data: [head, row] }).foods.map((f) => [f.date, f.name]);
+    expect(one(["Date added", "Date", "Name", "Food", "Calories"], [later, d, "Sam", "Toast", 100])).toEqual([["2026-09-08", "Toast"]]);
+    expect(one(["Date reported", "Name", "Food", "Date", "Calories"], [later, "Sam", "Toast", d, 100])).toEqual([["2026-09-08", "Toast"]]);
+    expect(one(["Date", "Food", "Calories", "Date", "Food"], [d, "Toast", 100, later, "Jam"])).toEqual([["2026-09-08", "Toast"]]);
+    expect(one(["Date eaten", "Item", "Calories"], [d, "Toast", 100])).toEqual([["2026-09-08", "Toast"]]);
+    expect(one(["Date added", "Food", "Calories"], [later, "Toast", 100])).toEqual([]);
+  });
+  it("keeps a log that has calories but no food names", () => {
+    expect(read(log(food(day("2026-09-08"), "", { kcal: 640 }))).foods).toMatchObject([{ date: "2026-09-08", name: "", kcal: 640 }]);
   });
   it("skips a food tab with nothing in it", () => {
     const f = read({ sheet: "Template", data: [["Date", "Food", "Calories"], [null, null, null]] }, log(food(day("2026-09-08"), "Rice")));

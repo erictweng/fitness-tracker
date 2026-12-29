@@ -122,7 +122,7 @@ export function ImportExcel({ userId, today, unit, children }: { userId: string;
   const days = (list: FoodWithId[], why?: Record<string, string>) => dayTotals(list).map((d) => (
     <div key={d.date} className="flex flex-col pb-2">
       <div className="text-text"><Line value={`${kcalText(d.kcal)} kcal`}>{when(d.date)} · {plural(d.foods.length, "food")}{why && ` · ${why[d.date]}`}</Line></div>
-      {d.foods.map((f) => <Line key={f.id} value={kcalText(f.kcal)}>{f.name} · {f.meal ? MEAL_LABEL[f.meal] : f.label}</Line>)}
+      {d.foods.map((f) => <Line key={f.id} value={kcalText(f.kcal)}>{f.name || "Quick add"} · {f.meal ? MEAL_LABEL[f.meal] : f.label}</Line>)}
     </div>
   ));
 
@@ -231,7 +231,7 @@ export function ImportExcel({ userId, today, unit, children }: { userId: string;
         {shortened.length > 0 && (
           <div className="rows">
             <Group label="Long names or notes, shortened" value={String(shortened.length)} dim>
-              {shortened.map((f) => <Line key={f.id} value="">{when(f.date)} · {f.name}</Line>)}
+              {shortened.map((f) => <Line key={f.id} value="">{when(f.date)} · {f.name || "Quick add"}</Line>)}
             </Group>
           </div>
         )}

@@ -39,7 +39,7 @@ export const NAME_MAX = 80;
 
 /** The whole heading has to fit. With another unit it's another thing: "Energy (kJ)" isn't calories, and "Energy" alone doesn't say. */
 const COLUMNS = {
-  date: /^(log )?date( .*)?$/,
+  date: /^(log )?date( (reported|eaten|measured|weighed))?$/,
   food: /^(food|food name|name|item)( \(.*\))?$/,
   meal: /^meal( \(.*\))?$/,
   kcal: /^((calories|kcal)( \((k?cals?|calories)\))?|energy \((k?cals?|calories)\))$/,
@@ -55,6 +55,8 @@ const COLUMNS = {
   target: /^(target|goal)( low)?$/,
 } as const;
 type Column = keyof typeof COLUMNS;
+/** Where two headings fit, the plain one counts: "Date reported" next to "Date" isn't the day, and "Name" next to "Food" can be a person. */
+const PLAIN: Partial<Record<Column, string>> = { date: "date", food: "food" };
 type Table = { at: Partial<Record<Column, number>>; unit: string; rows: Cell[][]; tab: string };
 
 const text = (c: Cell | undefined) => (c === null || c === undefined || c instanceof Date ? "" : String(c).replace(/\s+/g, " ").trim());
@@ -69,14 +71,14 @@ function findTables(sheets: Sheet[], need: Column[], without: Column[] = []): Ta
       row.forEach((cell, c) => {
         const h = heading(cell);
         for (const k of Object.keys(COLUMNS) as Column[]) {
-          if (at[k] !== undefined || !COLUMNS[k].test(h)) continue;
+          if (!COLUMNS[k].test(h) || (at[k] !== undefined && (h !== PLAIN[k] || heading(row[at[k]!]) === h))) continue;
           at[k] = c;
           if (k === "weight") unit = /\((kg|lb)/.exec(h)?.[1] ?? "";
         }
       });
       if (!need.every((k) => at[k] !== undefined) || without.some((k) => at[k] !== undefined)) continue;
       const rows = data.slice(i + 1);
-      return rows.some((r) => text(r[at[need[1]]!])) ? [{ at, unit, rows, tab }] : [];
+      return rows.some((r) => need.slice(1).some((k) => text(r[at[k]!]))) ? [{ at, unit, rows, tab }] : [];
     }
     return [];
   });
@@ -88,7 +90,7 @@ export function cellDate(c: Cell | undefined): string | null {
   if (c instanceof Date) iso = Number.isNaN(c.getTime()) ? "" : c.toISOString().slice(0, 10);
   else if (typeof c === "number") iso = c >= 1 && c < 80000 ? addDays("1899-12-30", Math.floor(c)) : "";
   else {
-    const [, day = "", us] = /^(\d{4}-\d{2}-\d{2}|(\d{1,2}\/\d{1,2}\/\d{4}))([T ]\d{1,2}:.*)?$/.exec(text(c)) ?? [], [m, d, y] = us?.split("/") ?? [];
+    const [, day = "", us] = /^(\d{4}-\d{2}-\d{2}|(\d{1,2}\/\d{1,2}\/\d{4}))([T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?( ?[ap]m)?(z|[+-]\d{2}:?\d{2})?)?$/i.exec(text(c)) ?? [], [m, d, y] = us?.split("/") ?? [];
     iso = us ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : day;
   }
   return isIsoDate(iso) && iso >= "2000-01-01" ? iso : null;

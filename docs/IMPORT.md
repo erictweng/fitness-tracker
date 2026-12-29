@@ -9,8 +9,8 @@ the one we use (kcal, g, lb, kg): `Energy (kJ)` or `Protein (%)` is ignored. Onl
 
 | Table | Must have | Also used |
 |---|---|---|
-| Food | Date, Food (or Name, Item), Calories (or kcal, Energy (kcal)) | Meal, Portion, Status, Protein, Fat, Carbs, Entry ID, Notes |
-| Weight | Date, Weight | `(lb)` or `(kg)` in the heading; otherwise the person's own unit |
+| Food | Date (or Log date, Date eaten), Food (or Name, Item), Calories (or kcal, Energy (kcal)) | Meal, Portion, Status, Protein, Fat, Carbs, Entry ID, Notes |
+| Weight | Date (or Date reported, measured, weighed), Weight | `(lb)` or `(kg)` in the heading; otherwise the person's own unit |
 | Days | Date, Status | Days marked partial, cheat, untracked, incomplete, missing or excluded are left out unless chosen |
 | Goal | Metric, Target (or Target low), with rows Calories and Protein (units as above) | |
 
