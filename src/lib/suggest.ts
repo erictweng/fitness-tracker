@@ -32,15 +32,16 @@ export async function latestWeighIn(supabase: SupabaseClient, to: string): Promi
   return data ? { log_date: data.log_date, weight_kg: Number(data.weight_kg) } : null;
 }
 
-/** WHOOP day totals for [from, to] (empty when not connected). */
-export async function loadWhoopDays(supabase: SupabaseClient, from: string, to: string): Promise<DayRow[]> {
-  const { data } = await supabase
+/** WHOOP day totals for [from, to] (empty when not connected), or null when they couldn't be loaded. */
+export async function loadWhoopDays(supabase: SupabaseClient, from: string, to: string): Promise<DayRow[] | null> {
+  const { data, error } = await supabase
     .from("whoop_days")
     .select("log_date, kcal, in_progress")
     .gte("log_date", from)
     .lte("log_date", to)
     .order("log_date");
-  return (data ?? []).map((d) => ({ log_date: d.log_date, kcal: d.kcal === null ? null : Number(d.kcal), in_progress: d.in_progress }));
+  if (error) console.error("whoop_days failed", error.code);
+  return error ? null : data.map((d) => ({ log_date: d.log_date, kcal: d.kcal === null ? null : Number(d.kcal), in_progress: d.in_progress }));
 }
 
 /**
@@ -73,7 +74,7 @@ export async function suggestionFor(
     adjustKcal: profile.goal_adjust_kcal,
     proteinRule: profile.protein_rule,
     proteinValue: profile.protein_value,
-    measuredBurnKcal: averageBurn(whoopDays, today)?.kcal ?? null,
+    measuredBurnKcal: averageBurn(whoopDays ?? [], today)?.kcal ?? null,
   });
   return { suggestion, weightKg: w.kg, weightSource: w.source };
 }

@@ -34,6 +34,12 @@ describe("heatmapDays", () => {
     expect(days[1]).toMatchObject({ kcal: null, protein: null, targetKcal: 2000, workouts: 2, minutes: 45 });
     expect(days[3]).toMatchObject({ kcal: null, workouts: 0 });
   });
+  it("a typed workout and WHOOP's recording of it count once", () => {
+    const [d] = heatmapDays({ from: "2026-11-09", to: "2026-11-09", entries: [], targets: [], workouts: [
+      { log_date: "2026-11-09", minutes: 45, source: "app" }, { log_date: "2026-11-09", minutes: 48, source: "whoop" },
+    ] });
+    expect(d).toMatchObject({ workouts: 1, minutes: 48 });
+  });
   it("a day with only blank protein is unknown, not 0 g", () => {
     expect(days[2]).toMatchObject({ kcal: 700, protein: null, proteinUnknown: 1 });
     expect(heatLevel(days[2], "protein")).toBe(0);

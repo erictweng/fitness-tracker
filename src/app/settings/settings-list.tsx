@@ -24,7 +24,7 @@ export async function SettingsList({ supabase, profile }: { supabase: SupabaseCl
       { href: "/settings/logging", label: "Logging", value: `${profile.weight_unit} · day ends ${profile.day_end_hour === 0 ? "midnight" : `${profile.day_end_hour} AM`}` },
     ],
     [
-      { href: "/settings/whoop", label: "WHOOP", value: whoop.connected ? (whoop.lastError === "auth" ? "Needs reconnecting" : "Connected") : "Not connected" },
+      { href: "/settings/whoop", label: "WHOOP", value: whoop.failed ? "Couldn't load" : whoop.connected ? (whoop.lastError === "auth" ? "Needs reconnecting" : "Connected") : "Not connected" },
       { href: "/settings/claude", label: "Claude", value: "" },
     ],
     [{ href: "/settings/data", label: "Your data", value: "Export, delete, privacy" }],

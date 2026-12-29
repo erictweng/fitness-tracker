@@ -10,6 +10,7 @@ let s;
 function reset() {
   s = {
     deny: false,
+    broken: false, // the API (not the sign-in) answers 500
     expiresIn: 3600,
     pageSize: 25,
     cycles: [],
@@ -80,6 +81,7 @@ http
       const auth = req.headers.authorization ?? "";
       s.log.api.push({ method: req.method, path: p, token: auth.replace(/^Bearer /, "") });
       if (!s.access || auth !== `Bearer ${s.access}`) return json(res, 401, { error: "unauthorized" });
+      if (s.broken) return json(res, 500, { error: "server_error" });
       if (p === "/developer/v2/cycle") return json(res, 200, page(s.cycles, url));
       if (p === "/developer/v2/activity/workout") return json(res, 200, page(s.workouts, url));
       if (p === "/developer/v2/user/access" && req.method === "DELETE") {

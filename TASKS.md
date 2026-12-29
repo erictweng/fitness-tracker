@@ -69,7 +69,7 @@
 - [x] agent — OAuth connect/callback (state cookie), token encryption, refresh with rotation, paged cycle/workout fetch, sync on Today open + Sync now, Disconnect (revokes at WHOOP)
 - [x] agent — Today WHOOP card (burned, eaten − burned), WHOOP workouts "via WHOOP", no double counting, 14-day burn in weekly suggestions, export `whoop_days.csv`
 - [x] agent — Tests: unit (day rules, average burn, crypto), DB checks, e2e vs fake WHOOP; mutation-checked
-- [ ] Eric — run `supabase/migrations/0007_m5_whoop.sql` in the hosted SQL Editor, merge the PR, connect WHOOP in Settings
+- [x] Eric — connected WHOOP on the live app (2026-12-28)
 - [ ] Eric + agent — after a week: compare the app's burned numbers with the WHOOP app's Calories
 
 ## History heat map (2026-12-26, branch `history-heatmap`)
@@ -119,5 +119,11 @@
 - [x] agent — Letting go of the mouse outside a sheet no longer closes it and loses what was typed
 - [x] agent — `DESIGN.md`; browser test for the desktop layout
 - [x] Derek — approved the look; live on Terra since 2026-12-27
-- [ ] Eric — review and merge the combined branch, `desktop-combined`
+- [x] Eric — approved the combined branch; agent merged PR #15, skipping the review rule with his OK
 - [x] agent — joined it with #14; phone unchanged, desktop checked at 1024 and 1440
+
+## WHOOP reliability (2026-12-28, branch `whoop-reliable`)
+- [x] agent — no missing days after a break, honest import result, Reconnect on the Calendar, load errors shown, WHOOP edits and deletes arrive, typed + WHOOP workouts count once
+- [x] agent — migration 0008 with database checks
+- [ ] Eric — run `supabase/migrations/0008_whoop_updates.sql` in the hosted SQL Editor, then say merge
+- [ ] Eric + agent — compare 3 finished days with Calories in the WHOOP app

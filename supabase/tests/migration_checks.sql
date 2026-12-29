@@ -422,6 +422,40 @@ begin
   perform public.whoop_finish_sync(null, null, null, '[]',
     '[{"external_id":"w-1","log_date":"2026-11-20","type":"Running","minutes":31,"kcal":330,"notes":null}]', null);
   assert (select deleted_at is not null and kcal = 320 from public.workouts where external_id = 'w-1'), 'deleted stays deleted';
+  -- 0008. Changed in WHOOP: updated here, unless it was edited in this app. The older call (no window) removes nothing.
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-2","log_date":"2026-11-20","type":"Yoga","minutes":30,"kcal":100,"notes":null},
+      {"external_id":"w-3","log_date":"2026-11-20","type":"Rowing","minutes":20,"kcal":200,"notes":null},
+      {"external_id":"w-old","log_date":"2026-11-10","type":"Hike","minutes":90,"kcal":600,"notes":null}]', null);
+  assert (select bool_and(not hand_edited) from public.workouts where external_id in ('w-2', 'w-3')), 'imports are not hand edits';
+  update public.workouts set type = 'My row' where external_id = 'w-3';
+  assert (select hand_edited from public.workouts where external_id = 'w-3'), 'edit in the app is marked';
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-2","log_date":"2026-11-20","type":"Pilates","minutes":45,"kcal":180,"notes":null},
+      {"external_id":"w-3","log_date":"2026-11-20","type":"Rowing","minutes":25,"kcal":250,"notes":null}]', null);
+  assert (select type = 'Pilates' and minutes = 45 and kcal = 180 and not hand_edited from public.workouts where external_id = 'w-2'), 'edit in WHOOP arrives';
+  assert (select type = 'My row' and minutes = 20 and kcal = 200 from public.workouts where external_id = 'w-3'), 'edit in the app wins';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-old'), 'no window: nothing removed';
+  -- Deleted in WHOOP: removed inside the window only, never other people's or typed workouts, and not on a failed sync.
+  insert into public.workouts (id, log_date, type, minutes) values ('00000000-0000-0000-0000-0000000000f8', '2026-11-20', 'Typed', 30);
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]', '[]', 'unavailable', '2026-11-18', array[]::text[]);
+  assert (select deleted_at is null from public.workouts where external_id = 'w-2'), 'failed sync removes nothing';
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]', '[]', null, '2026-11-18', array['w-3']);
+  assert (select deleted_at is not null from public.workouts where external_id = 'w-2'), 'deleted in WHOOP goes away';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-3'), 'still in WHOOP stays';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-old'), 'before the window stays';
+  assert (select deleted_at is null from public.workouts where id = '00000000-0000-0000-0000-0000000000f8'), 'typed workout stays';
+  -- WHOOP returns it again: it comes back. The one deleted in the app (w-1) does not.
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-1","log_date":"2026-11-20","type":"Running","minutes":31,"kcal":330,"notes":null},
+      {"external_id":"w-2","log_date":"2026-11-20","type":"Pilates","minutes":45,"kcal":null,"notes":null}]', null, '2026-11-18', array['w-1','w-2','w-3']);
+  assert (select deleted_at is null and kcal = 180 from public.workouts where external_id = 'w-2'), 'back in WHOOP, back here';
+  assert (select deleted_at is not null from public.workouts where external_id = 'w-1'), 'deleted in the app stays deleted';
   -- The app can't write day totals directly.
   begin
     insert into public.whoop_days (log_date, kcal) values ('2026-11-18', 9999);

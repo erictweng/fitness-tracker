@@ -2,6 +2,9 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-28 — WHOOP: fix the six gaps, no extra data (Eric, "Fix 1-6 / Then do step 3 / keep it at A"):** Eric's own WHOOP is connected.
+  Burn and workouts only; no steps, strain totals, recovery or sleep for now. After the fixes, compare finished days with the WHOOP app.
+
 - **2026-12-27 — #14 first, then Derek's desktop work on top (Eric, "Let's do A"):** joined on `desktop-combined`; Derek's branch is untouched.
   Phone screens are the same as #14, pixel for pixel. Where the two disagreed: the phone keeps one line for workouts and the desktop
   gets Derek's list; the reading floats over the month on both; a new suggested target is one line on both.

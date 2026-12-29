@@ -7,6 +7,7 @@ import { WhoopSyncButton } from "./whoop-sync-button";
 
 const RESULT: Record<string, string> = {
   connected: "WHOOP connected. Your last 30 days were imported.",
+  import_failed: "WHOOP is connected, but your last 30 days didn't come in. Tap Sync now.",
   denied: "WHOOP wasn't connected (access not allowed).",
   expired: "That WHOOP sign-in expired. Try Connect again.",
   failed: "Couldn't connect to WHOOP. Try again in a minute.",
@@ -32,13 +33,15 @@ export async function WhoopSettings({ supabase, result }: { supabase: SupabaseCl
       {message && (
         <p role="status" className={`text-sm ${result === "connected" ? "" : "text-warn"}`} data-testid="whoop-result">{message}</p>
       )}
-      {s.connected ? (
+      {s.failed ? (
+        <p role="alert" className="text-sm text-warn" data-testid="whoop-unknown">Couldn&apos;t load WHOOP. Try again in a minute.</p>
+      ) : s.connected ? (
         <>
           <p className="text-sm" data-testid="whoop-connected">
             Connected · last synced {ago(s.lastSyncAt)}
           </p>
           {s.lastError === "auth" && (
-            <p className="text-sm text-warn" data-testid="whoop-reconnect">WHOOP access stopped working. Disconnect, then connect again.</p>
+            <p className="text-sm text-warn" data-testid="whoop-reconnect">WHOOP access stopped working. Reconnect to keep your numbers coming in.</p>
           )}
           {s.lastError && s.lastError !== "auth" && (
             <p className="text-sm text-muted">Last sync didn&apos;t finish; it retries automatically.</p>
@@ -48,7 +51,7 @@ export async function WhoopSettings({ supabase, result }: { supabase: SupabaseCl
             weekly suggestions use your 14-day average burn once there are 7 full days.
           </p>
           <div className="flex gap-2">
-            <WhoopSyncButton />
+            {s.lastError === "auth" ? <a className="btn flex-1" href="/whoop/connect" data-testid="whoop-reconnect-link">Reconnect <Arrow /></a> : <WhoopSyncButton />}
             <form action={disconnectWhoop} className="flex-1">
               <button className="btn btn-ghost w-full text-danger" data-testid="whoop-disconnect">Disconnect</button>
             </form>

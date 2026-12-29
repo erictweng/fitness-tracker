@@ -28,6 +28,34 @@ export function parseWorkout(form: { get(k: string): unknown }): WorkoutParsed {
   return { ok: true, value: { type, minutes: minutes as number, kcal: kcal as number | null, notes: notes || null } };
 }
 
+/** How far apart a typed workout and WHOOP's recording of it may be, in minutes. */
+const SAME_WITHIN = 10;
+
+/**
+ * One day's workouts that were typed in (or logged by Claude) and also recorded by WHOOP. Typed workouts have no
+ * start time, so close lengths are the only clue. Each WHOOP workout matches at most one, the closest first.
+ */
+export function whoopCopies<T extends { minutes: number; source?: string }>(day: T[]): Set<T> {
+  const pairs = day
+    .filter((w) => w.source !== "whoop")
+    .flatMap((typed) => day.filter((w) => w.source === "whoop").map((whoop) => ({ typed, whoop, gap: Math.abs(typed.minutes - whoop.minutes) })))
+    .filter((p) => p.gap <= SAME_WITHIN)
+    .sort((a, b) => a.gap - b.gap);
+  const copies = new Set<T>(), taken = new Set<T>();
+  for (const { typed, whoop } of pairs) {
+    if (copies.has(typed) || taken.has(whoop)) continue;
+    copies.add(typed);
+    taken.add(whoop);
+  }
+  return copies;
+}
+
+/** One day's workouts, each counted once: WHOOP's recording stands for both. */
+export function countedOnce<T extends { minutes: number; source?: string }>(day: T[]): T[] {
+  const copies = whoopCopies(day);
+  return day.filter((w) => !copies.has(w));
+}
+
 /** Context only: never added to the calorie target. */
 export function burned(workouts: { kcal: number | null }[]): { kcal: number; unknown: number } {
   let kcal = 0, unknown = 0;

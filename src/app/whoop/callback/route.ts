@@ -37,7 +37,6 @@ export async function GET(request: NextRequest) {
     console.error("whoop connect failed", e instanceof Error ? e.message : "");
     return done("failed");
   }
-  // First import (last 30 days). If it fails, Today retries on its own.
-  await syncWhoop(supabase, profile, 0);
-  return done("connected");
+  // First import (last 30 days). If it fails, the Calendar retries on its own.
+  return done((await syncWhoop(supabase, profile, 0)) === "synced" ? "connected" : "import_failed");
 }

@@ -4,7 +4,7 @@ import { isUuid } from "@/lib/form";
 import { getProfile, requiredMacros, targetFor, todayFor, type Profile } from "@/lib/profile";
 import { isIsoDate, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { parseEntry, totals } from "@/lib/domain/entries";
-import { burned, parseWorkout } from "@/lib/domain/workouts";
+import { burned, countedOnce, parseWorkout } from "@/lib/domain/workouts";
 import { fromDisplayWeight, toDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import { latestWeighIn } from "@/lib/suggest";
 import { loadPicker } from "@/lib/foods-data";
@@ -73,7 +73,7 @@ export async function getDay(ctx: Ctx, args: { date?: string }) {
     left: target ? { kcal: target.kcal - t.kcal, protein_g: Math.round((target.protein_g - t.protein) * 10) / 10 } : null,
     entries: entries.map(entryOut),
     workouts,
-    workout_kcal_burned: burned(workouts).kcal,
+    workout_kcal_burned: burned(countedOnce(workoutsRes.data ?? [])).kcal,
     note: "Workout calories are context only; they never raise the calorie target.",
     latest_weight: weigh ? { date: weigh.log_date, value: toDisplayWeight(weigh.weight_kg, unit), unit } : null,
     settings: { weight_unit: unit, required: requiredMacros(p) },
