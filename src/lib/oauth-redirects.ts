@@ -4,7 +4,8 @@
  * address can't be faked, so that's what we check (on the page AND in the approve action).
  *   - Claude (web, desktop, phone): https://claude.ai or https://claude.com /api/mcp/auth_callback
  *   - ChatGPT and its dots: https://chatgpt.com/connector/oauth/<id>, a different id for each connection
- *   - Claude Code, Codex and other local tools: http loopback on the user's own computer (any port)
+ *   - Claude Code and Codex: http loopback on the user's own computer (any port). There only the name says which tool
+ *     it is, and a name can be made up, so the page says so and other names are refused.
  */
 export type AiApp = "claude" | "chatgpt" | "codex";
 export const AI_APP_NAME: Record<AiApp, string> = { claude: "Claude", chatgpt: "ChatGPT", codex: "Codex" };
@@ -14,8 +15,7 @@ const CLAUDE_CALLBACKS = new Set(["https://claude.ai/api/mcp/auth_callback", "ht
 const CHATGPT_CALLBACK = /^https:\/\/chatgpt\.com\/(connector\/oauth\/[A-Za-z0-9_-]{1,128}|connector_platform_oauth_redirect)$/;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The app behind a return address, or null if it isn't allowed. `name` only tells local tools apart, for the label. */
-export function aiAppFor(raw: string | null | undefined, name?: string | null): AiApp | null {
+function returnsTo(raw: string | null | undefined): "claude" | "chatgpt" | "this computer" | null {
   if (!raw) return null;
   let u: URL;
   try {
@@ -29,6 +29,26 @@ export function aiAppFor(raw: string | null | undefined, name?: string | null): 
     if (CLAUDE_CALLBACKS.has(address)) return "claude";
     if (CHATGPT_CALLBACK.test(address)) return "chatgpt";
   }
-  if (u.protocol === "http:" && LOOPBACK.has(u.hostname)) return /^codex\b/i.test(name ?? "") ? "codex" : "claude";
+  if (u.protocol === "http:" && LOOPBACK.has(u.hostname)) return "this computer";
   return null;
+}
+
+/** The app asking to connect, or null if it isn't allowed. */
+export function aiAppFor(address: string | null | undefined, name?: string | null): AiApp | null {
+  const to = returnsTo(address);
+  if (to !== "this computer") return to;
+  return /\bcodex\b/i.test(name ?? "") ? "codex" : /\bclaude\b/i.test(name ?? "") ? "claude" : null;
+}
+
+export const isOnThisComputer = (address: string) => returnsTo(address) === "this computer";
+
+/** May the browser go here with an answer in the address? For an app allowed earlier, which gets no new question. */
+export function isKnownReturn(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    u.search = "";
+    return returnsTo(u.href) !== null;
+  } catch {
+    return false;
+  }
 }

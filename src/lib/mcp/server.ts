@@ -13,7 +13,8 @@ const INSTRUCTIONS = `Fitness Tracker: the user's private food, weight and worko
 
 // Apps use these to decide what to confirm with the user. Without openWorldHint: false, ours would count as reaching the open web.
 const READS = { readOnlyHint: true, openWorldHint: false };
-const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }; // the same call without an id adds another
+const REPLACES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }; // the old value is gone
 
 const id = z.string().optional();
 const date = z.string().optional().describe("YYYY-MM-DD in the user's day. Omit for today.");
@@ -59,7 +60,7 @@ export function buildServer(ctx: Ctx) {
       entry_id: id.describe("New random UUID per item; reuse only when retrying."),
       confirm_large: z.boolean().optional().describe("Only after the user confirms an entry over 5,000 kcal."),
     },
-    annotations: WRITES,
+    annotations: ADDS,
   }, (a) => run(() => logFood(ctx, a)));
 
   server.registerTool("edit_entry", {
@@ -77,7 +78,7 @@ export function buildServer(ctx: Ctx) {
       notes: z.string().max(280).optional(),
       confirm_large: z.boolean().optional(),
     },
-    annotations: WRITES,
+    annotations: REPLACES,
   }, (a) => run(() => editEntry(ctx, a)));
 
   server.registerTool("log_weight", {
@@ -89,7 +90,7 @@ export function buildServer(ctx: Ctx) {
       date,
       weigh_in_id: id.describe("New random UUID; reuse only when retrying."),
     },
-    annotations: WRITES,
+    annotations: REPLACES,
   }, (a) => run(() => logWeight(ctx, a)));
 
   server.registerTool("log_workout", {
@@ -103,7 +104,7 @@ export function buildServer(ctx: Ctx) {
       date,
       workout_id: id.describe("New random UUID; reuse only when retrying."),
     },
-    annotations: WRITES,
+    annotations: ADDS,
   }, (a) => run(() => logWorkout(ctx, a)));
 
   server.registerTool("list_recent_foods", {

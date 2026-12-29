@@ -38,11 +38,11 @@ export default function PrivacyPage() {
         <li>Only you can read your log. Other users can&apos;t, and the database enforces this for every request.</li>
         <li>The admin page shows only emails and sign-up/last-active dates, never anyone&apos;s food, weight or workouts.</li>
         <li>The people who run the app don&apos;t look at your logs. Like any web service, the servers it runs on could technically see data passing through.</li>
-        <li>We never sell or share your data, and there are no ads, analytics or tracking scripts.</li>
+        <li>We never sell your data, and there are no ads, analytics or tracking scripts. It goes to another company only if you connect one of the apps below.</li>
       </Section>
 
       <Section title="Connected apps">
-        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can log and read your own entries and correct one; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
+        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can read your log, targets, saved foods and settings, add entries and correct them; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
         <li><span className="font-medium">WHOOP and other trackers:</span> only if you connect them. We request read-only access to daily calories burned and workouts, and nothing else. We never write to your tracker. Disconnecting deletes the stored access token.</li>
       </Section>
 

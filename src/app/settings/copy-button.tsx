@@ -2,23 +2,31 @@
 
 import { useEffect, useState } from "react";
 
-/** Says Copied for a moment, in the same space. If the browser refuses, the text beside it can still be selected. */
+/** Says how it went for a moment, in the same space. If the browser refuses, the text beside it can still be selected. */
 export function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [said, setSaid] = useState<"Copied" | "Can't copy" | null>(null);
   useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2000);
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 2000);
     return () => clearTimeout(t);
-  }, [copied]);
+  }, [said]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid("Copied");
+    } catch {
+      setSaid("Can't copy");
+    }
+  }
   return (
     <button
       type="button"
-      className="text-btn w-20 justify-end! pr-0!"
-      aria-label={copied ? "Copied" : label}
-      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}
+      className="text-btn w-24 justify-end! pr-0!"
+      aria-label={said ?? label}
+      onClick={copy}
       data-testid="copy"
     >
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      <span aria-live="polite">{said ?? "Copy"}</span>
     </button>
   );
 }

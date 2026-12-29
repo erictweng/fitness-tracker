@@ -4,7 +4,8 @@ Newest first. Earlier decisions are in SPEC.md.
 
 - **2026-12-29 — ChatGPT and Codex can connect (Derek):** same connector and the same limits as Claude. Entries say which app
   logged them. We tell the apps apart by where they send the user back. Claude Code and Codex both go back to your own computer,
-  so between those two we use the name they give; it only changes the label. Settings → Claude is now AI apps.
+  so there we go by the name they give, say so on the consent page, and refuse other names. An app allowed earlier now gets the same
+  address check as a new one. "Via" names the app that logged an entry or last corrected it, as before. Settings → Claude is now AI apps.
   The WHOOP pull request (#16) uses migration 0008, so this one is 0009; either can go first.
 
 - **2026-12-27 — #14 first, then Derek's desktop work on top (Eric, "Let's do A"):** joined on `desktop-combined`; Derek's branch is untouched.

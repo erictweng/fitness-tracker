@@ -11,7 +11,7 @@ Codex, and log food, weight and workouts by talking to it. It runs on the user's
 - Its access token is a normal token for that user, plus a `client_id` claim. Every tool call runs
   with a Supabase client scoped to that token, so the usual row-level security applies.
 - The database uses the `client_id` claim (migrations `0006`, `0009`) to:
-  - stamp what it writes as `source = 'claude'`, `'chatgpt'` or `'codex'` (shown as "via ChatGPT"). The consent page
+  - stamp what it writes as `source = 'claude'`, `'chatgpt'` or `'codex'` (shown as "via ChatGPT" on food and workouts; an entry an AI app corrects takes that app's name). The consent page
     saves which app a connection is in `connected_apps` when the user taps Allow. A connection from before that is Claude.
     A ChatGPT dot shows as "via ChatGPT": it uses the same connection,
   - block deletes, settings/targets/saved-food changes, account deletion and admin powers for these
@@ -19,10 +19,13 @@ Codex, and log food, weight and workouts by talking to it. It runs on the user's
 - **Only these three can connect.** Dynamic registration lets anyone register an app called "Claude", so the
   consent page checks where the app sends the user back (`src/lib/oauth-redirects.ts`): only
   `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`,
-  `https://chatgpt.com/connector/oauth/<id>` (ChatGPT makes a new id for each connection), or loopback
-  (`http://localhost|127.0.0.1|[::1]:<port>`, for Claude Code and Codex on your own computer). Anything else gets
+  `https://chatgpt.com/connector/oauth/<id>` (ChatGPT makes a new id for each connection),
+  `https://chatgpt.com/connector_platform_oauth_redirect`, or loopback (`http://localhost|127.0.0.1|[::1]:<port>`, for Claude
+  Code and Codex on your own computer). A local tool can only be told by the name it gives, so the page says that, and
+  refuses names other than those two. An app that was allowed before gets the same address check. Anything else gets
   "This app isn't allowed", no Allow button, and the request is denied without sending the browser there.
   The approve action re-checks, so a forged form post can't get around it.
+- **Known limit:** these tokens can read the user's own settings too (goal, body stats), which the tools never return.
 - **Known limit:** Supabase doesn't tie a token to one server address ([auth#2610](https://github.com/supabase/auth/issues/2610)).
   If a user adds someone else's malicious server to their AI app, and that server names our sign-in as its own, allowing it
   would give that server a working token for that user. The limits above still hold. The consent page says to allow only
@@ -64,7 +67,7 @@ The app shows these steps with its own address under Settings → AI apps.
 1. Claude → **Settings → Connectors → Add custom connector**.
 2. Name: `Fitness Tracker`. URL: `https://<live domain>/api/mcp` (also shown in the app).
 3. Claude opens our site: sign in with Google, check the list, tap **Allow**.
-4. Try: "I had 2 eggs and toast for breakfast." Then check Today: it shows "via Claude".
+4. Try: "I had 2 eggs and toast for breakfast." Then check Food: it shows "via Claude".
 
 Claude Code: `claude mcp add --transport http fitness https://<live domain>/api/mcp`, then `/mcp` to sign in.
 
