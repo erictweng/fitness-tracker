@@ -474,11 +474,13 @@ declare
   bad jsonb;
   a uuid := '00000000-0000-0000-0000-0000000000c1';
   b uuid := '00000000-0000-0000-0000-0000000000c2';
+  seen text := public.log_stamp();
+  got jsonb;
 begin
   -- One bad row and nothing is saved.
   foreach bad in array array['{"meal":"brunch"}'::jsonb, '{"kcal":-1}', '{"log_date":"2999-01-01"}', '{"log_date":null}', '{"kcal":null}'] loop
     begin
-      perform public.import_log(a, jsonb_set(foods, '{2}', (foods->2) || bad), weights, goals);
+      perform public.import_log(a, seen, jsonb_set(foods, '{2}', (foods->2) || bad), weights, goals);
       raise exception 'a bad row should fail: %', bad;
     exception when check_violation or not_null_violation or invalid_parameter_value then null;
     end;
@@ -487,35 +489,59 @@ begin
 
   -- A weight for a day that has one by now, and nothing is saved either.
   begin
-    perform public.import_log(a, foods, weights || '[{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70}]', goals);
+    perform public.import_log(a, seen, foods, weights || '[{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70}]', goals);
     raise exception 'an out-of-date review should fail';
   exception when raise_exception then
     if sqlerrm <> 'changed_since_review' then raise; end if;
   end;
   assert (select count(*) from public.targets) = (select t from counts) and (select count(*) from public.entries) = (select e from counts), 'an out-of-date review leaves nothing';
 
-  assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'import counts';
-  assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'a retry says the same';
+  -- Something else logged on one of the days, a weight, or a goal, after the file was opened: nothing is saved.
+  insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000b9', '2026-10-01', 'lunch', 'Typed meanwhile', 510);
+  begin
+    perform public.import_log(a, seen, foods, weights, goals);
+    raise exception 'a log that changed meanwhile should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  got := public.import_seen('2026-10-01', '2026-10-03', '{}');
+  assert got->>'stamp' <> seen and jsonb_array_length(got->'entries') = 1 and jsonb_array_length(got->'weigh_ins') = 1, 'the file''s days, and a new stamp';
+  update public.entries set kcal = 500, updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b9';
+  assert public.log_stamp() <> got->>'stamp', 'an edit changes the stamp';
+  got := public.import_seen('2026-10-01', '2026-10-03', '{}');
+  insert into public.targets (id, effective_from, kcal, protein_g, source) values ('00000000-0000-0000-0000-0000000000b9', '2026-10-05', 2000, 100, 'manual');
+  assert public.log_stamp() <> got->>'stamp', 'a new goal changes the stamp';
+  delete from public.targets where id = '00000000-0000-0000-0000-0000000000b9';
+  delete from public.entries where id = '00000000-0000-0000-0000-0000000000b9';
+  assert public.log_stamp() = seen, 'the same log has the same stamp';
+
+  assert public.import_log(a, seen, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'import counts';
+  assert public.import_log(a, seen, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'a retry says the same';
   assert (select count(*) - (select e from counts) from public.entries) = 3, 'a retry adds nothing';
   assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'the weight typed in the app stays';
   assert (select (source, fat_g is null, kcal) = ('app', true, 510.0) from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'saved as the app, unknown fat stays unknown';
   begin
-    perform public.import_log(b, foods, weights, goals);
+    perform public.import_log(b, public.log_stamp(), foods, weights, goals);
     raise exception 'a second copy of the same review should fail';
   exception when raise_exception then
     if sqlerrm <> 'changed_since_review' then raise; end if;
   end;
   begin
-    perform public.import_log(b, '[]', '[]', '[]');
+    perform public.import_log(b, public.log_stamp(), '[]', '[]', '[]');
     raise exception 'an empty import should fail';
   exception when invalid_parameter_value then null;
   end;
+
+  -- A food moved to another day is still found by its id.
+  update public.entries set log_date = '2026-11-20', updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b2';
+  assert jsonb_array_length(public.import_seen('2026-10-01', '2026-10-03', array['00000000-0000-0000-0000-0000000000b2'::uuid])->'entries') = 3, 'a moved food is seen';
+  assert jsonb_array_length(public.import_seen('2026-10-01', '2026-10-03', '{}')->'entries') = 2, 'and only for the file it came from';
 
   -- Undo keeps what was changed or deleted since, and takes out the rest.
   update public.entries set kcal = 310, updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b2';
   update public.entries set deleted_at = now(), updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b3';
   update public.weigh_ins set weight_kg = 78, updated_at = now() + interval '1 second' where log_date = '2026-10-03';
-  assert public.undo_import(a) = '{"removed":2,"kept":3}', 'undo counts';
+  assert public.undo_import(a) = '{"removed":3,"kept":3}', 'undo counts, the goal too';
   assert public.undo_import(a) = '{"removed":0,"kept":0}', 'undo twice does nothing more';
   assert not exists (select 1 from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'undo really removes';
   assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'undo leaves the app''s own weight';
@@ -523,16 +549,17 @@ begin
   assert (select count(*) from public.imports) = 0, 'undo removes the import';
 
   -- What undo took out can come back.
-  assert public.import_log(b, jsonb_build_array(foods->0), jsonb_build_array(weights->0), '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
+  assert public.import_log(b, public.log_stamp(), jsonb_build_array(foods->0), jsonb_build_array(weights->0), '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
 end $$;
 -- Someone else sees nothing of it and can't undo it. (They can use the same row ids only if those are free.)
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 do $$ begin
   assert (select count(*) from public.imports) = 0, 'other user sees no imports';
+  assert public.import_seen('2026-10-01', '2026-10-03', array['00000000-0000-0000-0000-0000000000b1'::uuid]) @> '{"entries":[],"weigh_ins":[]}', 'other user sees none of the rows';
   assert public.undo_import('00000000-0000-0000-0000-0000000000c2') = '{"removed":0,"kept":0}', 'other user cannot undo';
   begin
-    perform public.import_log('00000000-0000-0000-0000-0000000000c2', '[]', '[]', '[]');
+    perform public.import_log('00000000-0000-0000-0000-0000000000c2', public.log_stamp(), '[]', '[]', '[]');
     raise exception 'another user''s import id should fail';
   exception when invalid_parameter_value then null;
   end;
@@ -542,7 +569,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"claude-code-test"}', false);
 do $$ begin
   begin
-    perform public.import_log(gen_random_uuid(), '[]', '[]', '[]');
+    perform public.import_log(gen_random_uuid(), public.log_stamp(), '[]', '[]', '[]');
     raise exception 'an AI app must not import';
   exception when insufficient_privilege then null;
   end;
@@ -561,7 +588,8 @@ end $$;
 reset role;
 do $$ begin
   assert (select count(*) from public.imports) = 1, 'the import is still there';
-  assert not has_function_privilege('anon', 'public.import_log(uuid, jsonb, jsonb, jsonb)', 'execute'), 'anon cannot import';
+  assert not has_function_privilege('anon', 'public.import_log(uuid, text, jsonb, jsonb, jsonb)', 'execute'), 'anon cannot import';
+  assert not has_function_privilege('anon', 'public.import_seen(date, date, uuid[])', 'execute'), 'anon cannot look';
   assert not has_function_privilege('anon', 'public.undo_import(uuid)', 'execute'), 'anon cannot undo';
   -- Leave no trace for the checks below.
   delete from public.imports;

@@ -2,7 +2,8 @@
 -- Run before deploying the code that uses it; it changes nothing the live code uses.
 --
 -- * imports: one row per import, with the ids of what it added. Undo needs nothing on the log tables themselves.
--- * import_log(): exactly the rows that were reviewed, or nothing. If one of them is in the log by now, the review is out of date.
+-- * import_seen(): what the log has of the file, and a stamp of the whole log at that moment.
+-- * import_log(): exactly the rows that were reviewed, or nothing. If the log's stamp changed since, the review is out of date.
 -- * undo_import(): takes out what the import added, except anything changed since.
 -- * Only the app can do this, never a connected AI app.
 
@@ -25,10 +26,34 @@ create policy imports_no_oauth on public.imports as restrictive for all to authe
 revoke all on public.imports from public, anon, authenticated;
 grant select, insert, update, delete on public.imports to authenticated;
 
--- Runs as the caller, so the owner-only rules on every table apply.
+-- Everything below runs as the caller, so the owner-only rules on every table apply.
+
+-- Changes whenever a food, a weigh-in or a goal is added, changed or removed.
+create or replace function public.log_stamp()
+returns text language sql stable security invoker set search_path = ''
+as $$
+  select md5(concat_ws('|',
+    (select string_agg(concat_ws(' ', e.id, extract(epoch from e.updated_at)), ',' order by e.id) from public.entries e where e.user_id = (select auth.uid())),
+    (select string_agg(concat_ws(' ', w.id, extract(epoch from w.updated_at)), ',' order by w.id) from public.weigh_ins w where w.user_id = (select auth.uid())),
+    (select string_agg(t.id::text, ',' order by t.id) from public.targets t where t.user_id = (select auth.uid()))));
+$$;
+
+-- The rows on the file's days, and the file's own rows wherever they are now (a food can be moved to another day).
+create or replace function public.import_seen(p_from date, p_to date, p_ids uuid[])
+returns jsonb language sql stable security invoker set search_path = ''
+as $$
+  select jsonb_build_object(
+    'stamp', public.log_stamp(),
+    'entries', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'log_date', e.log_date, 'deleted', e.deleted_at is not null))
+      from public.entries e where e.user_id = (select auth.uid()) and (e.log_date between p_from and p_to or e.id in (select unnest(p_ids)))), '[]'),
+    'weigh_ins', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'log_date', w.log_date))
+      from public.weigh_ins w where w.user_id = (select auth.uid()) and (w.log_date between p_from and p_to or w.id in (select unnest(p_ids)))), '[]'));
+$$;
+
+-- p_seen:    the stamp import_seen() gave
 -- p_foods:   [{id, log_date, logged_at, meal, name, kcal, protein_g, fat_g, carbs_g, notes}]
 -- p_weights: [{id, log_date, weight_kg}]      p_goals: [{effective_from, kcal, protein_g}]
-create or replace function public.import_log(p_id uuid, p_foods jsonb, p_weights jsonb, p_goals jsonb)
+create or replace function public.import_log(p_id uuid, p_seen text, p_foods jsonb, p_weights jsonb, p_goals jsonb)
 returns jsonb language plpgsql security invoker set search_path = ''
 as $$
 declare
@@ -44,6 +69,9 @@ begin
     raise exception 'too_many_rows' using errcode = '22023';
   end if;
 
+  -- One import at a time for each person, so the second sees what the first added.
+  perform pg_advisory_xact_lock(hashtextextended('import_log ' || auth.uid()::text, 0));
+
   insert into public.imports (id) values (p_id) on conflict (id) do nothing returning * into v;
   if v.id is null then
     -- The same import sent again (the first answer got lost): say what it did.
@@ -52,6 +80,9 @@ begin
     return jsonb_build_object('foods', cardinality(v.entry_ids), 'weights', cardinality(v.weigh_in_ids), 'goals', cardinality(v.target_ids));
   end if;
 
+  if p_seen is distinct from public.log_stamp() then
+    raise exception 'changed_since_review';
+  end if;
   if exists (select 1 from jsonb_to_recordset(p_foods) as f(log_date date) where f.log_date is null or f.log_date > current_date + 1)
      or exists (select 1 from jsonb_to_recordset(p_weights) as w(log_date date) where w.log_date is null or w.log_date > current_date + 1) then
     raise exception 'future_date' using errcode = '22023';
@@ -98,6 +129,7 @@ declare
   v public.imports;
   n_entries integer;
   n_weights integer;
+  n_goals integer;
 begin
   if auth.uid() is null then
     raise exception 'not_signed_in' using errcode = '42501';
@@ -114,11 +146,16 @@ begin
   delete from public.weigh_ins w where w.user_id = auth.uid() and w.id = any (v.weigh_in_ids) and w.updated_at = v.created_at;
   get diagnostics n_weights = row_count;
   delete from public.targets t where t.user_id = auth.uid() and t.id = any (v.target_ids);
-  return jsonb_build_object('removed', n_entries + n_weights,
+  get diagnostics n_goals = row_count;
+  return jsonb_build_object('removed', n_entries + n_weights + n_goals,
     'kept', cardinality(v.entry_ids) + cardinality(v.weigh_in_ids) - n_entries - n_weights);
 end $$;
 
-revoke all on function public.import_log(uuid, jsonb, jsonb, jsonb) from public, anon;
-grant execute on function public.import_log(uuid, jsonb, jsonb, jsonb) to authenticated;
+revoke all on function public.log_stamp() from public, anon;
+grant execute on function public.log_stamp() to authenticated;
+revoke all on function public.import_seen(date, date, uuid[]) from public, anon;
+grant execute on function public.import_seen(date, date, uuid[]) to authenticated;
+revoke all on function public.import_log(uuid, text, jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.import_log(uuid, text, jsonb, jsonb, jsonb) to authenticated;
 revoke all on function public.undo_import(uuid) from public, anon;
 grant execute on function public.undo_import(uuid) to authenticated;

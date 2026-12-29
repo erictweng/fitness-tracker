@@ -13,7 +13,7 @@ import { howMany, plural } from "./how-many";
 
 type Review = { madeFor: MadeFor; parsed: ParsedFile; foods: FoodWithId[]; weights: WeightWithId[]; have: Existing };
 const START: Choices = { incomplete: false, appDays: false, meals: {}, goal: "app" };
-const EMPTY: Existing = { entries: [], weighDays: [], goal: null, goalFrom: null };
+const EMPTY: Existing = { stamp: "", entries: [], weighIns: [], goal: null, goalFrom: null };
 const MAX_MB = 10;
 const MAX_SENT = 3_500_000; // bytes; next.config.ts takes 4 MB a request, and the hosting a little more
 const TOO_MUCH = "That's too much for one import. Split the file and import each part.";
@@ -36,10 +36,10 @@ async function open(file: File, madeFor: MadeFor, unit: WeightUnit): Promise<Rev
     if (parsed.leftOut.length) return { madeFor, parsed, foods: [], weights: [], have: EMPTY };
     return "Nothing to import in that file. It needs a tab with Date, Food and Calories, or one with Date and Weight.";
   }
-  const there = await attempt(() => whatsThere(madeFor, dates[0], dates.at(-1)!));
-  if (!there.ok) return there.message;
   const withIds = <T extends { key: string }>(rows: T[]) => Promise.all(rows.map(async (r) => ({ ...r, id: await rowId(madeFor.userId, r.key) })));
-  return { madeFor, parsed, foods: await withIds(parsed.foods), weights: await withIds(parsed.weights), have: there.have };
+  const foods = await withIds(parsed.foods), weights = await withIds(parsed.weights);
+  const there = await attempt(() => whatsThere(madeFor, { from: dates[0], to: dates.at(-1)!, ids: [...foods, ...weights].map((r) => r.id) }));
+  return there.ok ? { madeFor, parsed, foods, weights, have: there.have } : there.message;
 }
 
 /** Moves the reader's place to what just appeared: the button they pressed is gone. */
@@ -153,12 +153,13 @@ export function ImportExcel({ userId, today, unit, children }: { userId: string;
     // The same rows sent again are the same import, in case the first answer got lost. Other rows are another import.
     if (sent.current.rows !== text) sent.current = { id: crypto.randomUUID(), rows: text };
     setBusy("saving");
-    const r = await attempt(() => runImport(sent.current.id, madeFor, rows));
+    const r = await attempt(() => runImport(sent.current.id, madeFor, have.stamp, rows));
     setBusy(null);
     if (!r.ok) {
       if ("again" in r) setReview(null);
       return setSaid({ ok: false, text: r.message });
     }
+    sent.current = { id: "", rows: "" };
     setReview(null);
     setSaid({ ok: true, text: `Added ${howMany(r)}.` });
   }
@@ -218,7 +219,7 @@ export function ImportExcel({ userId, today, unit, children }: { userId: string;
                 </Group>
               )}
               {parsed.otherTabs.length > 0 && (
-                <Group label="Other tabs with food, not read" value={String(parsed.otherTabs.length)} dim>
+                <Group label="Other tabs with foods or weights, not read" value={String(parsed.otherTabs.length)} dim>
                   {parsed.otherTabs.map((t) => <p key={t}>{t}</p>)}
                 </Group>
               )}

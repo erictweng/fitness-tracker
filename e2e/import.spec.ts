@@ -60,7 +60,8 @@ test("import an Excel log: review it, add it once, undo it", async ({ browser })
   const { data: goals } = await admin.from("targets").select("effective_from, kcal, protein_g").eq("user_id", uid).order("effective_from").limit(1);
   expect(goals).toEqual([{ effective_from: "2026-09-07", kcal: 2300, protein_g: 140 }]);
 
-  // The same file again: only the day that was left out is new.
+  // The same file again: only the day that was left out is new, also when a food has moved to another day since.
+  await admin.from("entries").update({ log_date: "2026-10-20", updated_at: new Date().toISOString() }).eq("user_id", uid).eq("name", "Fish");
   await pick(page);
   await expect(page.getByTestId("import-review")).toContainText("Nothing new to add.");
   await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
@@ -70,13 +71,12 @@ test("import an Excel log: review it, add it once, undo it", async ({ browser })
   await expect(page.getByTestId("import-outcome")).toHaveText("Added 1 food.");
   expect(await live(uid)).toHaveLength(5);
 
-  // Undo the first import. A food changed since stays, and so does the second import.
-  await admin.from("entries").update({ kcal: 510, updated_at: new Date().toISOString() }).eq("user_id", uid).eq("name", "Fish");
+  // Undo the first import. The food moved since stays, and so does the second import.
   const first = page.getByTestId("past-import").filter({ hasText: "4 foods, 2 weights, and 1 daily goal" });
   await first.getByRole("button", { name: /^Undo import of/ }).click();
   await first.getByRole("button", { name: "Undo import", exact: true }).click();
   await expect(first).toHaveCount(0);
-  await expect(page.getByTestId("undo-outcome")).toHaveText("Import undone. 5 rows removed, and 1 you changed since stays.");
+  await expect(page.getByTestId("undo-outcome")).toHaveText("Import undone. 6 rows removed, and 1 you changed since stays.");
   expect((await live(uid)).map((e) => e.name)).toEqual(["Half a day", "Fish"]);
   expect((await admin.from("weigh_ins").select("log_date").eq("user_id", uid).lt("log_date", "2026-11-01")).data).toEqual([]);
   await ctx.close();
@@ -97,11 +97,12 @@ test("import leaves the app's own food and weights alone", async ({ browser }) =
   await expect(group(page, "Weight")).toContainText("1 to add");
   await page.getByLabel(/Which meal is “Meal”/).selectOption("snack");
   // Something gets logged while the file is being checked, so what's on screen is no longer true: nothing is saved.
-  const { data: seen } = await admin.from("weigh_ins").insert({ id: crypto.randomUUID(), user_id: uid, log_date: "2026-09-07", weight_kg: 81 }).select("id").single();
+  const meanwhile = crypto.randomUUID();
+  await admin.from("entries").insert({ id: meanwhile, user_id: uid, log_date: "2026-09-08", meal: "lunch", name: "Rice, typed", kcal: 510 });
   await page.getByRole("button", { name: "Import 4" }).click();
   await expect(page.getByTestId("import-outcome")).toContainText("Your log changed while you were checking the file.");
-  expect((await live(uid)).map((e) => e.name)).toEqual(["Typed in the app"]);
-  await admin.from("weigh_ins").delete().eq("id", seen!.id);
+  expect((await live(uid)).map((e) => e.name)).toEqual(["Rice, typed", "Typed in the app"]);
+  await admin.from("entries").delete().eq("id", meanwhile);
   await pick(page);
   await page.getByLabel(/Which meal is “Meal”/).selectOption("snack");
   await page.getByRole("button", { name: "Import 4" }).click();

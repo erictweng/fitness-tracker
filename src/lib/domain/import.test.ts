@@ -16,7 +16,9 @@ describe("cells", () => {
     expect(cellDate(46273)).toBe("2026-09-08"); // Excel's day number
     expect(cellDate("2026-09-08")).toBe("2026-09-08");
     expect(cellDate("10/9/2026")).toBe("2026-10-09");
-    for (const bad of [null, "", "Total", "2026-02-30", "13/40/2026", 12, 0.5, new Date("1899-12-31T08:30:00Z"), true]) expect(cellDate(bad), String(bad)).toBeNull();
+    expect(cellDate("10/9/2026 12:30")).toBe("2026-10-09");
+    expect(cellDate("2026-09-08T12:30:00")).toBe("2026-09-08");
+    for (const bad of [null, "", "Total", "2026-02-30", "13/40/2026", 12, 0.5, new Date("1899-12-31T08:30:00Z"), "1899-12-31", "12/31/1999", 36525, "2026-10-101", "2026-09-08 or so", true]) expect(cellDate(bad), String(bad)).toBeNull();
   });
   it("finds the meal in the words people use, and says when it can't", () => {
     for (const [label, meal] of [
@@ -69,12 +71,25 @@ describe("readFile", () => {
   it("ignores columns in other units, and says which other tabs it didn't read", () => {
     const d = day("2026-09-08");
     const f = read(
-      { sheet: "Mine", data: [["Day", "Date", "Food", "Energy (kJ)", "Energy (kcal)", "Protein (%)", "Protein (g)", "ID"], ["Tuesday", d, "Rice", 2100, 500, 12, 15, 7], ["Tuesday", d, "Fish", 1250, 300, 60, 45, 7]] },
+      { sheet: "Mine", data: [["Day", "Date", "Food", "Energy (kJ)", "Energy (kcal)", "Protein (%)", "Protein (g)", "ID", "Entry ID (food code)"], ["Tuesday", d, "Rice", 2100, 500, 12, 15, 7, 1], ["Tuesday", d, "Fish", 1250, 300, 60, 45, 7, 1]] },
       { sheet: "Backup", data: [["Date", "Food", "Calories"], [d, "Rice", 500]] },
+      { sheet: "Scale", data: [["Date", "Weight(kg)"], [d, 77]] },
+      { sheet: "Old scale", data: [["Date", "Weight ( lb )"], [d, 240]] },
     );
-    expect(f.foods).toMatchObject([{ name: "Rice", kcal: 500, protein_g: 15 }, { name: "Fish", kcal: 300, protein_g: 45 }]); // "ID" alone could be a food's number
-    expect(f.otherTabs).toEqual(["Backup"]);
-    expect(read({ sheet: "Mine", data: [["Date", "Food", "Energy (kJ)"], [d, "Rice", 2100]] }).foods).toEqual([]);
+    expect(f.foods).toMatchObject([{ name: "Rice", kcal: 500, protein_g: 15 }, { name: "Fish", kcal: 300, protein_g: 45 }]); // an ID that isn't the entry's own could repeat
+    expect(f.weights[0].kg).toBe(77);
+    expect(f.otherTabs).toEqual(["Backup", "Old scale"]);
+    for (const h of ["Energy (kJ)", "Energy", "Calories (kJ)", "Calories left"]) expect(read({ sheet: "Mine", data: [["Date", "Food", h], [d, "Rice", 2100]] }).foods, h).toEqual([]);
+  });
+  it("skips a food tab with nothing in it", () => {
+    const f = read({ sheet: "Template", data: [["Date", "Food", "Calories"], [null, null, null]] }, log(food(day("2026-09-08"), "Rice")));
+    expect([f.foods.length, f.otherTabs]).toEqual([1, []]);
+  });
+  it("takes a goal only from rows that mean calories and protein in our units", () => {
+    const goal = (...rows: Cell[][]) => read({ sheet: "Goals", data: [["Metric", "Target"], ...rows] }).goal;
+    expect(goal(["Calories left", 900], ["Calories (kcal)", 2300], ["Protein", 140])).toEqual({ kcal: 2300, protein_g: 140 });
+    expect(goal(["Calories (kJ)", 7500], ["Protein (%)", 25])).toBeNull();
+    expect(goal(["Calories", 2300], ["Protein per meal", 25])).toBeNull();
   });
   it("shortens long names and notes without cutting an emoji in half", () => {
     const [f] = read(log(food(day("2026-09-08"), "x".repeat(78) + "🍕🍕", { notes: "n".repeat(400) }))).foods;
@@ -103,7 +118,7 @@ describe("readFile", () => {
 });
 
 describe("planImport", () => {
-  const NONE: Existing = { entries: [], weighDays: [], goal: null, goalFrom: null };
+  const NONE: Existing = { stamp: "s", entries: [], weighIns: [], goal: null, goalFrom: null };
   const PICK: Choices = { incomplete: false, appDays: false, meals: {}, goal: "app" };
   const file = {
     ...read(
@@ -131,14 +146,18 @@ describe("planImport", () => {
   });
   it("adds nothing twice, keeps the app's own days and weights, and leaves deleted rows deleted", () => {
     const have: Existing = {
-      entries: [{ id: "id-1", log_date: "2026-09-08", deleted: true }, { id: "own", log_date: "2026-09-10", deleted: false }, { id: "own2", log_date: "2026-09-08", deleted: true }],
-      weighDays: ["2026-09-07"], goal: { kcal: 2300, protein_g: 140 }, goalFrom: "2026-09-01",
+      ...NONE, entries: [{ id: "id-1", log_date: "2026-09-08", deleted: true }, { id: "own", log_date: "2026-09-10", deleted: false }, { id: "own2", log_date: "2026-09-08", deleted: true }],
+      weighIns: [{ id: "own3", log_date: "2026-09-07" }], goal: { kcal: 2300, protein_g: 140 }, goalFrom: "2026-09-01",
     };
     const p = planImport(file, foods, weights, have, "2026-12-29", PICK);
     expect(names(p.foods)).toBe("B");
     expect([p.already, names(p.appDays), p.weighedAlready, p.weights.length]).toEqual([1, "D", 1, 1]);
     expect(p.goals).toEqual([]);
     expect(names(planImport(file, foods, weights, have, "2026-12-29", { ...PICK, appDays: true }).foods)).toBe("BD");
+  });
+  it("knows a food or weight that was moved to another day", () => {
+    const p = planImport(file, foods, weights, { ...NONE, entries: [{ id: "id-1", log_date: "2026-10-20", deleted: false }], weighIns: [{ id: "w-1", log_date: "2026-10-20" }] }, "2026-12-29", PICK);
+    expect([names(p.foods), p.already, p.weights.map((w) => w.id).join(), p.weighedAlready, p.appDays.length]).toEqual(["BD", 1, "w-2", 1, 0]);
   });
   it("adds a food held back for two reasons only when both are chosen", () => {
     const have: Existing = { ...NONE, entries: [{ id: "own", log_date: "2026-09-09", deleted: false }] };

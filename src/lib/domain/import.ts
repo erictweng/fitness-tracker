@@ -30,63 +30,68 @@ export type ParsedFile = {
   /** Days the file itself marks as not complete, with its own word for it. */
   incomplete: Record<string, string>;
   goal: Goal | null;
-  /** More tabs that look like a food log. Only the first is read: the others may repeat it. */
+  /** More tabs with foods or weights. Only the first of each is read: the others may repeat it. */
   otherTabs: string[];
 };
 
 export const MAX_ROWS = 5000;
 export const NAME_MAX = 80;
 
+/** The whole heading has to fit. With another unit it's another thing: "Energy (kJ)" isn't calories, and "Energy" alone doesn't say. */
 const COLUMNS = {
   date: /^(log )?date( .*)?$/,
-  food: /^(food|food name|name|item)$/,
-  meal: /^meal$/,
-  kcal: /^(calories|kcal|energy)$/,
-  protein: /^protein$/,
-  fat: /^(total )?fat$/,
-  carbs: /^(total )?(carbs?|carbohydrates?)$/,
-  portion: /^(portion|serving|serving size|amount|quantity)$/,
-  status: /^(day )?status( used)?$/,
+  food: /^(food|food name|name|item)( \(.*\))?$/,
+  meal: /^meal( \(.*\))?$/,
+  kcal: /^((calories|kcal)( \((k?cals?|calories)\))?|energy \((k?cals?|calories)\))$/,
+  protein: /^protein( \((g|grams?)\))?$/,
+  fat: /^(total )?fat( \((g|grams?)\))?$/,
+  carbs: /^(total )?(carbs?|carbohydrates?)( \((g|grams?)\))?$/,
+  portion: /^(portion|serving|serving size|amount|quantity)( \(.*\))?$/,
+  status: /^(day )?status( used)?( \(.*\))?$/,
   id: /^entry id$/,
-  notes: /^(notes?|comments?)$/,
-  weight: /^(body ?)?weight$/,
+  notes: /^(notes?|comments?)( \(.*\))?$/,
+  weight: /^(body ?)?weight( \((kgs?|lbs?)\))?$/,
   metric: /^metric$/,
   target: /^(target|goal)( low)?$/,
 } as const;
 type Column = keyof typeof COLUMNS;
 type Table = { at: Partial<Record<Column, number>>; unit: string; rows: Cell[][]; tab: string };
-/** A heading in brackets with another unit is another thing: "Energy (kJ)" isn't calories. */
-const UNITS: Partial<Record<Column, RegExp>> = { kcal: /^(k?cals?|calories)?$/, protein: /^(g|grams?)?$/, fat: /^(g|grams?)?$/, carbs: /^(g|grams?)?$/, weight: /^(kgs?|lbs?)?$/ };
 
 const text = (c: Cell | undefined) => (c === null || c === undefined || c instanceof Date ? "" : String(c).replace(/\s+/g, " ").trim());
+const heading = (c: Cell | undefined) => text(c).toLowerCase().replace(/ ?\( ?/g, " (").replace(/ \)/g, ")");
 
-/** The first table in each tab with all of these headings. Tables may start a few rows down. */
+/** The first table in each tab with all of these headings and something under them. Tables may start a few rows down. */
 function findTables(sheets: Sheet[], need: Column[], without: Column[] = []): Table[] {
   return sheets.flatMap(({ sheet: tab, data }) => {
     for (const [i, row] of data.slice(0, 15).entries()) {
       const at: Table["at"] = {};
       let unit = "";
       row.forEach((cell, c) => {
-        const full = text(cell).toLowerCase(), heading = full.replace(/\(.*\)/, "").trim(), inBrackets = /\((.*)\)/.exec(full)?.[1].trim() ?? "";
+        const h = heading(cell);
         for (const k of Object.keys(COLUMNS) as Column[]) {
-          if (at[k] !== undefined || !COLUMNS[k].test(heading) || (UNITS[k] && !UNITS[k].test(inBrackets))) continue;
+          if (at[k] !== undefined || !COLUMNS[k].test(h)) continue;
           at[k] = c;
-          if (k === "weight") unit = inBrackets.slice(0, 2);
+          if (k === "weight") unit = /\((kg|lb)/.exec(h)?.[1] ?? "";
         }
       });
-      if (need.every((k) => at[k] !== undefined) && !without.some((k) => at[k] !== undefined)) return [{ at, unit, rows: data.slice(i + 1), tab }];
+      if (!need.every((k) => at[k] !== undefined) || without.some((k) => at[k] !== undefined)) continue;
+      const rows = data.slice(i + 1);
+      return rows.some((r) => text(r[at[need[1]]!])) ? [{ at, unit, rows, tab }] : [];
     }
     return [];
   });
 }
 
-/** A date cell, a date stored as Excel's day number, or typed as 2026-09-08 or 9/8/2026. A time alone isn't a date. */
+/** A date cell, a date stored as Excel's day number, or typed as 2026-09-08 or 9/8/2026, with or without a time. A time alone is a day in 1899. */
 export function cellDate(c: Cell | undefined): string | null {
-  if (c instanceof Date) return Number.isNaN(c.getTime()) || c.getUTCFullYear() < 2000 ? null : c.toISOString().slice(0, 10);
-  if (typeof c === "number") return c >= 36526 && c < 80000 ? addDays("1899-12-30", Math.floor(c)) : null; // from the year 2000
-  const s = text(c), us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  const iso = us ? `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}` : s.slice(0, 10);
-  return isIsoDate(iso) ? iso : null;
+  let iso = "";
+  if (c instanceof Date) iso = Number.isNaN(c.getTime()) ? "" : c.toISOString().slice(0, 10);
+  else if (typeof c === "number") iso = c >= 1 && c < 80000 ? addDays("1899-12-30", Math.floor(c)) : "";
+  else {
+    const [, day = "", us] = /^(\d{4}-\d{2}-\d{2}|(\d{1,2}\/\d{1,2}\/\d{4}))([T ]\d{1,2}:.*)?$/.exec(text(c)) ?? [], [m, d, y] = us?.split("/") ?? [];
+    iso = us ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : day;
+  }
+  return isIsoDate(iso) && iso >= "2000-01-01" ? iso : null;
 }
 
 /**
@@ -121,7 +126,6 @@ export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): Par
   const count = (all: string[]) => all.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
 
   const [log, ...others] = findTables(sheets, ["date", "food", "kcal"]);
-  out.otherTabs = others.map((t) => t.tab);
   const ids = count((log?.rows ?? []).map((row) => (log.at.id === undefined ? "" : text(row[log.at.id]))));
   // The same food twice in a day is real. Rows that are the same in everything are told apart by a number.
   const same = new Map<string, number>();
@@ -154,7 +158,8 @@ export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): Par
     });
   }
 
-  const [weighed] = findTables(sheets, ["date", "weight"], ["food"]);
+  const [weighed, ...otherWeights] = findTables(sheets, ["date", "weight"], ["food"]);
+  out.otherTabs = [...others, ...otherWeights].map((t) => t.tab);
   const byDay = new Map<string, ImportWeight & { name: string }>();
   for (const row of weighed?.rows ?? []) {
     const date = cellDate(row[weighed.at.date!]), raw = row[weighed.at.weight!], v = typeof raw === "number" ? raw : cellNumber(raw);
@@ -175,12 +180,12 @@ export function readFile(sheets: Sheet[], latest: string, unit: WeightUnit): Par
   }
 
   const [goals] = findTables(sheets, ["metric", "target"]);
-  const goal = (name: RegExp) => {
-    const row = goals?.rows.find((r) => name.test(text(r[goals.at.metric!]).toLowerCase()));
+  const goal = (k: "kcal" | "protein") => {
+    const row = goals?.rows.find((r) => COLUMNS[k].test(heading(r[goals.at.metric!])));
     const v = row ? cellNumber(row[goals.at.target!]) : null;
     return v === null || Number.isNaN(v) ? null : Math.round(v);
   };
-  const kcal = goal(/^(calories|kcal)/), protein_g = goal(/^protein/);
+  const kcal = goal("kcal"), protein_g = goal("protein");
   if (kcal !== null && kcal >= 800 && kcal <= 8000 && protein_g !== null && protein_g >= 0 && protein_g <= 500) out.goal = { kcal, protein_g };
   return out;
 }
@@ -194,10 +199,12 @@ export async function rowId(userId: string, key: string): Promise<string> {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
 
-/** What the app already has on the file's days. Deleted rows count: what someone deleted stays deleted. */
+/** What the app already has on the file's days, and the file's own rows wherever they are now. Deleted rows count: what someone deleted stays deleted. */
 export type Existing = {
+  /** What the whole log looked like. Saving checks that it still does. */
+  stamp: string;
   entries: { id: string; log_date: string; deleted: boolean }[];
-  weighDays: string[];
+  weighIns: { id: string; log_date: string }[];
   /** The goal in effect today, and the first day any goal covers. */
   goal: Goal | null;
   goalFrom: string | null;
@@ -224,7 +231,7 @@ export type Plan = {
 
 /** What pressing Import will do, given the file, what the app has and what was chosen on the screen. */
 export function planImport(file: ParsedFile, foods: FoodWithId[], weights: WeightWithId[], have: Existing, today: string, pick: Choices): Plan {
-  const fromFile = new Set(foods.map((f) => f.id)), there = new Set(have.entries.map((e) => e.id));
+  const fromFile = new Set(foods.map((f) => f.id)), there = new Set([...have.entries, ...have.weighIns].map((r) => r.id));
   // Days with food that didn't come from this file: adding the file's version as well could count a meal twice.
   const own = new Set(have.entries.filter((e) => !e.deleted && !fromFile.has(e.id)).map((e) => e.log_date));
   const plan: Plan = { foods: [], weights: [], askMeal: [], already: 0, weighedAlready: 0, incomplete: [], appDays: [], goals: [], askGoal: null };
@@ -241,8 +248,8 @@ export function planImport(file: ParsedFile, foods: FoodWithId[], weights: Weigh
     plan.foods.push({ ...f, meal: f.meal ?? pick.meals[f.label] ?? null });
   }
   plan.askMeal = [...ask].map(([label, count]) => ({ label, count }));
-  const weighed = new Set(have.weighDays);
-  plan.weights = weights.filter((w) => !weighed.has(w.date));
+  const weighed = new Set(have.weighIns.map((w) => w.log_date));
+  plan.weights = weights.filter((w) => !weighed.has(w.date) && !there.has(w.id));
   plan.weighedAlready = weights.length - plan.weights.length;
 
   const goal = file.goal, first = [...plan.foods, ...plan.weights].map((r) => r.date).sort()[0];

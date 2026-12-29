@@ -4,26 +4,15 @@ import { must } from "./db";
 import type { Existing } from "./domain/import";
 import { targetsUpTo } from "./profile";
 
-const PAGE = 1000; // Supabase returns at most this many rows per request
-
-/** What the log already holds between two days (deleted rows too), and the goals up to today. */
-export async function existingBetween(supabase: SupabaseClient, from: string, to: string, today: string): Promise<Existing> {
-  const rows = async (table: "entries" | "weigh_ins") => {
-    const all: { id: string; log_date: string; deleted_at: string | null }[] = [];
-    for (let at = 0; ; at += PAGE) {
-      const page = must(
-        await supabase.from(table).select("id, log_date, deleted_at").gte("log_date", from).lte("log_date", to).order("id").range(at, at + PAGE - 1),
-        table,
-      ) ?? [];
-      all.push(...page);
-      if (page.length < PAGE) return all;
-    }
-  };
-  const [entries, weighIns, targets] = await Promise.all([rows("entries"), rows("weigh_ins"), targetsUpTo(supabase, today)]);
-  const now = targets.at(-1);
+/** What the log holds on the file's days and under the file's row ids (deleted rows too), and the goals up to today. */
+export async function existingFor(supabase: SupabaseClient, file: { from: string; to: string; ids: string[] }, today: string): Promise<Existing> {
+  // The stamp is taken first: a goal that changes in between makes the review out of date, never wrong.
+  const seen = must(await supabase.rpc("import_seen", { p_from: file.from, p_to: file.to, p_ids: file.ids }), "import_seen") as Pick<Existing, "stamp" | "entries"> & { weigh_ins: Existing["weighIns"] };
+  const targets = await targetsUpTo(supabase, today), now = targets.at(-1);
   return {
-    entries: entries.map((e) => ({ id: e.id, log_date: e.log_date, deleted: e.deleted_at !== null })),
-    weighDays: weighIns.map((w) => w.log_date),
+    stamp: seen.stamp,
+    entries: seen.entries,
+    weighIns: seen.weigh_ins,
     goal: now ? { kcal: now.kcal, protein_g: now.protein_g } : null,
     goalFrom: targets[0]?.effective_from ?? null,
   };
