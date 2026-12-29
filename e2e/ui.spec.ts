@@ -5,7 +5,7 @@ import { admin, localDate, onboard, resetUser, signIn, userId } from "./helpers"
 // Fixes from the 2026-12-26 UI audit (see DECISIONS.md).
 const U = "uma@e2e.test";
 const LA = "America/Los_Angeles";
-const PAGES = ["/", "/history", "/weight", "/foods", "/settings", "/settings/targets", "/settings/goal", "/settings/logging", "/settings/whoop", "/settings/apps", "/settings/apps?app=codex", "/settings/data"];
+const PAGES = ["/", "/history", "/weight", "/foods", "/settings", "/settings/targets", "/settings/goal", "/settings/logging", "/settings/whoop", "/settings/apps", "/settings/apps?app=codex", "/settings/data", "/settings/data/import"];
 
 test.describe.configure({ mode: "serial" });
 

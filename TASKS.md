@@ -129,3 +129,10 @@
 - [x] agent — Tests: address rules, database checks, browser test for the ChatGPT and Codex sign-in
 - [ ] Eric — run `supabase/migrations/0009_ai_apps.sql` in the hosted SQL Editor, then review and merge
 - [ ] Derek — connect the real ChatGPT and Codex and log one food with each
+
+## Import from Excel (2026-12-29, branch `feat/excel-import`, on top of `feat/ai-apps`)
+- [x] agent — Reading rules with unit tests; checked against a real log: every day's calories and protein match the file's own totals
+- [x] agent — Migration 0010: import and undo in one step each, never from an AI app
+- [x] agent — Settings → Your data → Import from Excel: review, import, undo
+- [ ] Eric — run `supabase/migrations/0010_excel_import.sql` (after 0009) in the hosted SQL Editor, then review and merge
+- [ ] Derek — import the real file once it's live

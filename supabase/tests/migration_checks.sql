@@ -457,6 +457,105 @@ do $$ begin
   delete from public.weigh_ins where log_date = '2026-11-21';
 end $$;
 
+-- ---------------------------------------------------------------- 0010: import from Excel
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+-- A weigh-in typed in the app, and a goal, from before.
+select public.save_weigh_in('00000000-0000-0000-0000-0000000000b0', '2026-10-02', 80);
+create temp table counts as select (select count(*) from public.entries) e, (select count(*) from public.weigh_ins) w, (select count(*) from public.targets) t;
+do $$
+declare
+  foods jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b1","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:00Z","meal":"lunch","name":"One","kcal":510.04,"protein_g":31.5,"fat_g":null,"carbs_g":62,"notes":"1 bowl"},
+                    {"id":"00000000-0000-0000-0000-0000000000b2","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:01Z","meal":"dinner","name":"Two","kcal":300,"protein_g":null,"fat_g":null,"carbs_g":null,"notes":null},
+                    {"id":"00000000-0000-0000-0000-0000000000b3","log_date":"2026-10-02","logged_at":"2026-10-02T12:00:00Z","meal":"snack","name":"Three","kcal":100,"protein_g":1,"fat_g":1,"carbs_g":1,"notes":null}]';
+  weights jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b4","log_date":"2026-10-01","weight_kg":82.5},{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70},
+                     {"id":"00000000-0000-0000-0000-0000000000b6","log_date":"2026-10-03","weight_kg":83}]';
+  goals jsonb := '[{"effective_from":"2026-10-01","kcal":2300,"protein_g":140}]';
+  bad jsonb;
+  a uuid := '00000000-0000-0000-0000-0000000000c1';
+  b uuid := '00000000-0000-0000-0000-0000000000c2';
+begin
+  -- One bad row and nothing is saved.
+  foreach bad in array array['{"meal":"brunch"}'::jsonb, '{"kcal":-1}', '{"log_date":"2999-01-01"}', '{"log_date":null}', '{"kcal":null}'] loop
+    begin
+      perform public.import_log(a, jsonb_set(foods, '{2}', (foods->2) || bad), weights, goals);
+      raise exception 'a bad row should fail: %', bad;
+    exception when check_violation or not_null_violation or invalid_parameter_value then null;
+    end;
+  end loop;
+  assert (select (count(*), (select count(*) from public.imports)) = ((select e from counts), 0::bigint) from public.entries), 'a failed import leaves nothing';
+
+  assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'import counts';
+  assert public.import_log(a, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'a retry says the same';
+  assert (select count(*) - (select e from counts) from public.entries) = 3, 'a retry adds nothing';
+  assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'the weight typed in the app stays';
+  assert (select (source, fat_g is null, kcal) = ('app', true, 510.0) from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'saved as the app, unknown fat stays unknown';
+  begin
+    perform public.import_log(b, foods, weights, '[]');
+    raise exception 'importing the same file again should add nothing';
+  exception when no_data_found then null;
+  end;
+
+  -- Undo keeps what was changed or deleted since, and takes out the rest.
+  update public.entries set kcal = 310, updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b2';
+  update public.entries set deleted_at = now(), updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b3';
+  update public.weigh_ins set weight_kg = 78, updated_at = now() + interval '1 second' where log_date = '2026-10-03';
+  assert public.undo_import(a) = '{"removed":2,"kept":3}', 'undo counts';
+  assert public.undo_import(a) = '{"removed":0,"kept":0}', 'undo twice does nothing more';
+  assert not exists (select 1 from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'undo really removes';
+  assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'undo leaves the app''s own weight';
+  assert (select count(*) - (select t from counts) from public.targets) = 0, 'undo removes the goal';
+  assert (select count(*) from public.imports) = 0, 'undo removes the import';
+
+  -- Then the same file brings back only what undo took out.
+  assert public.import_log(b, foods, weights, '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
+end $$;
+-- Someone else sees nothing of it and can't undo it. (They can use the same row ids only if those are free.)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+do $$ begin
+  assert (select count(*) from public.imports) = 0, 'other user sees no imports';
+  assert public.undo_import('00000000-0000-0000-0000-0000000000c2') = '{"removed":0,"kept":0}', 'other user cannot undo';
+  begin
+    perform public.import_log('00000000-0000-0000-0000-0000000000c2', '[]', '[]', '[]');
+    raise exception 'another user''s import id should fail';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+-- No connected AI app can import or undo, not even by writing to the table.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"claude-code-test"}', false);
+do $$ begin
+  begin
+    perform public.import_log(gen_random_uuid(), '[]', '[]', '[]');
+    raise exception 'an AI app must not import';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.undo_import('00000000-0000-0000-0000-0000000000c2');
+    raise exception 'an AI app must not undo an import';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.imports (id) values (gen_random_uuid());
+    raise exception 'an AI app must not write imports';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.imports) = 0, 'an AI app sees no imports';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.imports) = 1, 'the import is still there';
+  assert not has_function_privilege('anon', 'public.import_log(uuid, jsonb, jsonb, jsonb)', 'execute'), 'anon cannot import';
+  assert not has_function_privilege('anon', 'public.undo_import(uuid)', 'execute'), 'anon cannot undo';
+  -- Leave no trace for the checks below.
+  delete from public.imports;
+  delete from public.entries where id::text like '00000000-0000-0000-0000-0000000000b%';
+  delete from public.weigh_ins where log_date between '2026-10-01' and '2026-10-03';
+end $$;
+drop table counts;
+
 -- ---------------------------------------------------------------- M5: WHOOP
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);

@@ -2,6 +2,13 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-29 — Import from Excel (Derek):** foods, weights and the calorie and protein goal, from Settings → Your data. The file is read in
+  the browser with `read-excel-file` (SheetJS on npm is outdated, ExcelJS hasn't had a release since 2024). Columns are found by heading
+  ([docs/IMPORT.md](docs/IMPORT.md)); no AI and no cost. One review screen, then all rows or none, and an undo that keeps what was changed since.
+  The log tables don't change: each import remembers the ids it added (`imports`, migration 0010). A row's id comes from the person and the
+  row, so importing again adds only what's new. Days the file calls incomplete and days already logged in the app are left out unless chosen,
+  because a half-logged day pulls the averages down and the same meal could count twice.
+
 - **2026-12-29 — ChatGPT and Codex can connect (Derek):** same connector and the same limits as Claude. Entries say which app
   logged them. We tell the apps apart by where they send the user back. Claude Code and Codex both go back to your own computer,
   so there we go by the name they give, say so on the consent page, and refuse other names. An app allowed earlier now gets the same

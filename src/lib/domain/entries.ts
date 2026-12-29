@@ -81,7 +81,8 @@ function num(raw: FormDataEntryValue | null | undefined): number | null | "bad" 
   return n;
 }
 
-const LIMITS = { kcal: 9999, protein_g: 999, fat_g: 999, carbs_g: 999 } as const;
+/** The most one entry can hold. */
+export const MACRO_MAX = { kcal: 9999, protein_g: 999, fat_g: 999, carbs_g: 999 } as const;
 
 /** Validates a quick-add/edit form against the user's required-macro settings. */
 export function parseEntry(form: { get(k: string): FormDataEntryValue | null }, req: Required): Parsed {
@@ -98,7 +99,7 @@ export function parseEntry(form: { get(k: string): FormDataEntryValue | null }, 
     if (v === "bad") errors[k] = "Enter a number.";
     else if (v === null && required[k]) errors[k] = "Required.";
     else if (v !== null && v < 0) errors[k] = "Can't be negative.";
-    else if (v !== null && v > LIMITS[k]) errors[k] = "That's too big.";
+    else if (v !== null && v > MACRO_MAX[k]) errors[k] = "That's too big.";
   }
   if (Object.keys(errors).length) return { ok: false, errors };
 
