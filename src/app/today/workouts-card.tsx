@@ -6,8 +6,8 @@ import { attempt } from "@/app/attempt";
 import { Field, TextField } from "@/app/field";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { UndoToast, useUndoDelete } from "@/app/undo";
-import { burned, parseWorkout, WORKOUT_TYPE_MAX } from "@/lib/domain/workouts";
-import { NOTES_MAX } from "@/lib/domain/entries";
+import { burned, countedOnce, parseWorkout, whoopCopies, WORKOUT_TYPE_MAX } from "@/lib/domain/workouts";
+import { NOTES_MAX, VIA } from "@/lib/domain/entries";
 import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions";
 
 export type WorkoutRow = { id: string; type: string; minutes: number; kcal: number | null; notes: string | null; source: string };
@@ -23,6 +23,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
   const [fromList, setFromList] = useState(false); // only then is there a list to go back to
   const handle = useRef<SheetHandle>(null);
   const { visible, undo, problem, remove, undoRemove } = useUndoDelete(workouts, { remove: deleteWorkout, restore: restoreWorkout, offline: OFFLINE });
+  const counted = countedOnce(visible);
   const open = (what: WorkoutRow | "new" | "list", list = false) => { setFromList(list); setSheet(what); };
 
   return (
@@ -31,7 +32,7 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
         <button type="button" className="row" onClick={() => open(visible.length ? "list" : "new")} data-testid="workouts-line">
           <span>Workouts</span>
           <span className="flex min-w-0 items-center gap-2 text-sm tabular-nums">
-            <span className="truncate">{visible.length === 0 ? "Add one" : `${visible.length === 1 ? visible[0].type : visible.length} · ${visible.reduce((n, w) => n + w.minutes, 0)} min`}</span>
+            <span className="truncate">{visible.length === 0 ? "Add one" : `${counted.length === 1 ? counted[0].type : counted.length} · ${counted.reduce((n, w) => n + w.minutes, 0)} min`}</span>
             <Arrow />
           </span>
         </button>
@@ -68,7 +69,8 @@ export function WorkoutsCard({ workouts, date, whoopBurn = null }: { workouts: W
 }
 
 function WorkoutList({ workouts, whoopBurn, onOpen, testId }: { workouts: WorkoutRow[]; whoopBurn: number | null; onOpen: (w: WorkoutRow) => void; testId?: string }) {
-  const b = burned(workouts);
+  const b = burned(countedOnce(workouts));
+  const copies = whoopCopies(workouts);
   return (
     <>
       <ul className="rows">
@@ -78,7 +80,7 @@ function WorkoutList({ workouts, whoopBurn, onOpen, testId }: { workouts: Workou
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{w.type}</span>
                 <span className="text-xs text-muted">
-                  {w.minutes} min{w.source === "claude" && " · via Claude"}{w.source === "whoop" && " · via WHOOP"}{w.notes && ` · ${w.notes}`}
+                    {w.minutes} min{VIA[w.source] && ` · ${VIA[w.source]}`}{copies.has(w) && " · also in WHOOP"}{w.notes && ` · ${w.notes}`}
                 </span>
               </span>
               <span className="tabular-nums text-sm">{w.kcal === null ? "—" : `${w.kcal} kcal`}</span>

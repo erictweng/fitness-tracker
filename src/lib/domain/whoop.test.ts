@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageBurn, cyclesToDays, kjToKcal, netKcal, workoutToImport, type DayRow } from "./whoop";
+import { averageBurn, cyclesToDays, kjToKcal, netKcal, syncDays, workoutToImport, type DayRow } from "./whoop";
 
 const LA = { timezone: "America/Los_Angeles", day_end_hour: 3 };
 
@@ -87,5 +87,18 @@ describe("netKcal", () => {
   it("eaten minus burned, unknown when burn is", () => {
     expect(netKcal(1800, 2500)).toBe(-700);
     expect(netKcal(1800, null)).toBeNull();
+  });
+});
+
+describe("syncDays", () => {
+  const now = new Date("2026-11-30T12:00:00Z");
+  it("reads 30 days the first time, and 3 or 4 when used daily", () => {
+    expect(syncDays(null, now)).toBe(30);
+    expect(syncDays("2026-11-30T11:50:00Z", now)).toBe(4);
+    expect(syncDays("2026-11-30T12:00:30Z", now)).toBe(3); // clocks slightly apart
+  });
+  it("covers the whole gap after a break, up to 30 days", () => {
+    expect(syncDays("2026-11-20T12:00:00Z", now)).toBe(13);
+    expect(syncDays("2026-09-01T12:00:00Z", now)).toBe(30);
   });
 });

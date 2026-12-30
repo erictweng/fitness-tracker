@@ -62,6 +62,17 @@ export function workoutToImport(w: WhoopWorkout, rule: DayRule): WorkoutImport {
   };
 }
 
+export const FIRST_SYNC_DAYS = 30;
+/** WHOOP can still change the last few days, so they are always read again. */
+const RESYNC_DAYS = 3;
+
+/** How many days back to read: everything since the last sync, so a break from the app leaves no hole. At most 30. */
+export function syncDays(lastSyncAt: string | null, now: Date): number {
+  if (!lastSyncAt) return FIRST_SYNC_DAYS;
+  const away = Math.max(0, Math.ceil((now.getTime() - Date.parse(lastSyncAt)) / 86_400_000));
+  return Math.min(FIRST_SYNC_DAYS, away + RESYNC_DAYS);
+}
+
 export const BURN_WINDOW_DAYS = 14;
 export const BURN_MIN_DAYS = 7;
 

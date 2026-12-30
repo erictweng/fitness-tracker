@@ -140,9 +140,74 @@ test("a revoked WHOOP shows a reconnect message instead of failing silently", as
   await signIn(page, W);
   await page.goto("/settings/whoop");
   await page.getByTestId("whoop-sync").click();
-  await expect(page.getByTestId("whoop-sync-msg")).toHaveText("WHOOP access stopped working. Reconnect.");
+  await expect(page.getByTestId("whoop-reconnect-link")).toBeVisible(); // in place of Sync now
   await page.reload();
   await expect(page.getByTestId("whoop-reconnect")).toBeVisible();
+
+  // The Calendar says so too, and leads to one tap that fixes it.
+  await page.goto("/");
+  await expect(page.getByTestId("energy")).toHaveText(/Reconnect WHOOP/);
+  await page.getByTestId("energy").click();
+  await page.getByTestId("whoop-reconnect-link").click();
+  await expect(page.getByTestId("whoop-result")).toHaveText(/^WHOOP connected/);
+  await expect(page.getByTestId("whoop-reconnect")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByTestId("whoop-burned")).toHaveText(/^Burned/);
+});
+
+test("a break from the app leaves no missing days", async ({ page }) => {
+  const today = serverToday(), uid = await userId(W), missed = addDays(today, -8);
+  const d = whoopData(today);
+  d.cycles.unshift({ id: 9, start: instantAt(missed, 7, 0, LA).toISOString(), end: instantAt(missed, 22, 0, LA).toISOString(), score_state: "SCORED", score: { kilojoule: 9204.8 } });
+  await fake("/__config", d);
+  await admin.from("whoop_days").delete().eq("user_id", uid).eq("log_date", missed);
+  const { error } = await admin.from("whoop_connections").update({ last_sync_at: new Date(Date.now() - 10 * 86_400_000).toISOString() }).eq("user_id", uid);
+  expect(error).toBeNull();
+  await signIn(page, W);
+  await page.goto("/settings/whoop");
+  await page.getByTestId("whoop-sync").click();
+  await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
+  await page.goto(`/?date=${missed}`);
+  await expect(page.getByTestId("whoop-burned")).toHaveText("Burned 2,200 kcal");
+});
+
+test("a typed workout WHOOP also recorded counts once; edits and deletes in WHOOP arrive", async ({ page }) => {
+  const today = serverToday(), uid = await userId(W);
+  const d = whoopData(today);
+  const lift = { ...d.workouts[1], sport_name: "powerlifting", end: instantAt(today, 9, 55, LA).toISOString(), score_state: "SCORED", score: { kilojoule: 2510.4, strain: 12 } };
+  await fake("/__config", { workouts: [lift] });
+  await admin.from("workouts").insert({ id: crypto.randomUUID(), user_id: uid, log_date: today, type: "Leg day", minutes: 50, source: "app" });
+  await signIn(page, W);
+  const sync = async () => {
+    await page.goto("/settings/whoop");
+    await page.getByTestId("whoop-sync").click();
+    await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
+  };
+  await sync();
+  await page.goto("/");
+  await expect(page.getByTestId("workouts-line")).toContainText("Powerlifting · 55 min");
+  await openWorkouts(page);
+  await expect(page.getByTestId("workout")).toHaveCount(2);
+  await expect(page.getByTestId("workout").filter({ hasText: "Leg day" })).toContainText("also in WHOOP");
+  await expect(page.getByTestId("workout").filter({ hasText: "Powerlifting" })).toContainText("600 kcal");
+
+  await fake("/__config", { workouts: [] });
+  await sync();
+  await page.goto("/");
+  await expect(page.getByTestId("workouts-line")).toContainText("Leg day · 50 min");
+});
+
+test("connected, but the first import failed: it says so, and Sync now finishes the job", async ({ page }) => {
+  await signIn(page, W);
+  await page.goto("/settings/whoop");
+  await page.getByTestId("whoop-disconnect").click();
+  await expect(page.getByTestId("whoop-connect")).toBeVisible();
+  await fake("/__config", { broken: true });
+  await connect(page);
+  await expect(page.getByTestId("whoop-result")).toHaveText("WHOOP is connected, but your last 30 days didn't come in. Tap Sync now.");
+  await fake("/__config", { broken: false, workouts: whoopData(serverToday()).workouts });
+  await page.getByTestId("whoop-sync").click();
+  await expect(page.getByTestId("whoop-sync-msg")).toHaveText("Synced.");
 });
 
 test("callback rejects a bad state and a denied sign-in", async ({ page }) => {

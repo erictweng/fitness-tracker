@@ -85,6 +85,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       : null;
 
   return (
-    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={must(workouts, "workouts") ?? []} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, day: whoopDays[0] ?? null }} trend={trend} />
+    <TodayView profile={profile} date={date} today={today} target={target} entries={rows} workouts={must(workouts, "workouts") ?? []} latestKg={lastWeighIn?.weight_kg ?? null} suggestion={suggestion} whoop={{ connected: whoop.connected, revoked: whoop.lastError === "auth", failed: whoopDays === null, day: whoopDays?.[0] ?? null }} trend={trend} />
   );
 }

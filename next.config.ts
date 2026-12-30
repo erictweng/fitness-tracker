@@ -15,7 +15,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Keep visited (dynamic) and preloaded (static) screens in the browser, in seconds. Every save clears
   // them, and so does coming back to the app (fresh-on-return.tsx).
-  experimental: { staleTimes: { dynamic: 60, static: 180 } },
+  // An Excel import is one request, all rows or none; 5,000 foods with notes is about 3 MB (the default limit is 1).
+  experimental: { staleTimes: { dynamic: 60, static: 180 }, serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

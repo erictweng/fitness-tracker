@@ -379,6 +379,225 @@ do $$ begin
   assert (select source from public.workouts where id = '00000000-0000-0000-0000-0000000000f2') = 'claude', 'claude workout stamped';
 end $$;
 
+-- ---------------------------------------------------------------- 0009: which AI app logged it
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+insert into public.connected_apps (client_id, app) values ('gpt-test', 'chatgpt'), ('codex-test', 'codex');
+insert into public.entries (id, log_date, meal, name, kcal, source)
+  values ('00000000-0000-0000-0000-0000000000a1', '2026-11-21', 'lunch', 'app pretending to be chatgpt', 100, 'chatgpt');
+do $$ begin
+  begin
+    insert into public.connected_apps (client_id, app) values ('x', 'robot');
+    raise exception 'unknown app should fail';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.connected_apps (user_id, client_id, app) values ('00000000-0000-0000-0000-00000000000a', 'x', 'codex');
+    raise exception 'naming an app for someone else should fail';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"gpt-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal, source)
+  values ('00000000-0000-0000-0000-0000000000a2', '2026-11-21', 'lunch', 'via chatgpt', 100, 'claude');
+insert into public.workouts (id, log_date, type, minutes) values ('00000000-0000-0000-0000-0000000000a3', '2026-11-21', 'Row', 20);
+select public.save_weigh_in('00000000-0000-0000-0000-0000000000a4', '2026-11-21', 80, 'app');
+do $$
+declare n int;
+begin
+  -- The limits in 0006 are for every connected app.
+  delete from public.entries where id = '00000000-0000-0000-0000-0000000000a2';
+  get diagnostics n = row_count; assert n = 0, 'chatgpt delete must do nothing';
+  begin
+    update public.entries set deleted_at = now() where id = '00000000-0000-0000-0000-0000000000a2';
+    raise exception 'chatgpt soft-delete should fail';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.targets (effective_from, kcal, protein_g, source) values ('2026-11-21', 3000, 200, 'manual');
+    raise exception 'chatgpt target insert should fail';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select string_agg(client_id, ',') from public.connected_apps) = 'gpt-test', 'a connected app sees only its own connection';
+  -- It can't rename itself or another connection.
+  update public.connected_apps set app = 'claude';
+  get diagnostics n = row_count; assert n = 0, 'a connected app cannot rename a connection';
+  begin
+    insert into public.connected_apps (client_id, app) values ('y', 'claude');
+    raise exception 'a connected app cannot add a connection';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"codex-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000a5', '2026-11-21', 'lunch', 'via codex', 100);
+-- The admin's token with the same client id isn't theirs to name: no row of their own, so Claude.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","client_id":"gpt-test"}', false);
+insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000a6', '2026-11-21', 'lunch', 'other user', 100);
+do $$ begin
+  assert (select count(*) from public.connected_apps) = 0, 'another user sees no connections';
+end $$;
+-- Back in the app: edits keep the name, and the app can't take one on.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+update public.entries set kcal = 120 where id = '00000000-0000-0000-0000-0000000000a2';
+update public.entries set source = 'codex' where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2');
+reset role;
+do $$ begin
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a1') = 'app', 'app cannot fake chatgpt or codex';
+  assert (select source || '/' || oauth_client_id from public.entries where id = '00000000-0000-0000-0000-0000000000a2') = 'chatgpt/gpt-test', 'chatgpt stamped, kept after app edits';
+  assert (select source from public.workouts where id = '00000000-0000-0000-0000-0000000000a3') = 'chatgpt', 'chatgpt workout stamped';
+  assert (select source from public.weigh_ins where user_id = '00000000-0000-0000-0000-00000000000b' and log_date = '2026-11-21') = 'chatgpt', 'chatgpt weigh-in stamped';
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a5') = 'codex', 'codex stamped';
+  assert (select source from public.entries where id = '00000000-0000-0000-0000-0000000000a6') = 'claude', 'a connection without a name is Claude';
+  -- Leave no trace for the checks below.
+  delete from public.entries where id::text like '00000000-0000-0000-0000-0000000000a%';
+  delete from public.workouts where id = '00000000-0000-0000-0000-0000000000a3';
+  delete from public.weigh_ins where log_date = '2026-11-21';
+end $$;
+
+-- ---------------------------------------------------------------- 0010: import from Excel
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+-- A weigh-in typed in the app, and a goal, from before.
+select public.save_weigh_in('00000000-0000-0000-0000-0000000000b0', '2026-10-02', 80);
+create temp table counts as select (select count(*) from public.entries) e, (select count(*) from public.weigh_ins) w, (select count(*) from public.targets) t;
+do $$
+declare
+  foods jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b1","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:00Z","meal":"lunch","name":"One","kcal":510.04,"protein_g":31.5,"fat_g":null,"carbs_g":62,"notes":"1 bowl"},
+                    {"id":"00000000-0000-0000-0000-0000000000b2","log_date":"2026-10-01","logged_at":"2026-10-01T12:00:01Z","meal":"dinner","name":"Two","kcal":300,"protein_g":null,"fat_g":null,"carbs_g":null,"notes":null},
+                    {"id":"00000000-0000-0000-0000-0000000000b3","log_date":"2026-10-02","logged_at":"2026-10-02T12:00:00Z","meal":"snack","name":"Three","kcal":100,"protein_g":1,"fat_g":1,"carbs_g":1,"notes":null}]';
+  weights jsonb := '[{"id":"00000000-0000-0000-0000-0000000000b4","log_date":"2026-10-01","weight_kg":82.5},{"id":"00000000-0000-0000-0000-0000000000b6","log_date":"2026-10-03","weight_kg":83}]';
+  goals jsonb := '[{"effective_from":"2026-10-01","kcal":2300,"protein_g":140}]';
+  bad jsonb;
+  a uuid := '00000000-0000-0000-0000-0000000000c1';
+  b uuid := '00000000-0000-0000-0000-0000000000c2';
+  seen text := public.log_stamp();
+  got jsonb;
+begin
+  -- One bad row and nothing is saved.
+  foreach bad in array array['{"meal":"brunch"}'::jsonb, '{"kcal":-1}', '{"log_date":"2999-01-01"}', '{"log_date":null}', '{"kcal":null}'] loop
+    begin
+      perform public.import_log(a, seen, jsonb_set(foods, '{2}', (foods->2) || bad), weights, goals);
+      raise exception 'a bad row should fail: %', bad;
+    exception when check_violation or not_null_violation or invalid_parameter_value then null;
+    end;
+  end loop;
+  assert (select (count(*), (select count(*) from public.imports)) = ((select e from counts), 0::bigint) from public.entries), 'a failed import leaves nothing';
+
+  -- A weight for a day that has one by now, and nothing is saved either.
+  begin
+    perform public.import_log(a, seen, foods, weights || '[{"id":"00000000-0000-0000-0000-0000000000b5","log_date":"2026-10-02","weight_kg":70}]', goals);
+    raise exception 'an out-of-date review should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  assert (select count(*) from public.targets) = (select t from counts) and (select count(*) from public.entries) = (select e from counts), 'an out-of-date review leaves nothing';
+
+  -- Something else logged on one of the days, a weight, or a goal, after the file was opened: nothing is saved.
+  insert into public.entries (id, log_date, meal, name, kcal) values ('00000000-0000-0000-0000-0000000000b9', '2026-10-01', 'lunch', 'Typed meanwhile', 510);
+  begin
+    perform public.import_log(a, seen, foods, weights, goals);
+    raise exception 'a log that changed meanwhile should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  got := public.import_seen('2026-10-01', '2026-10-03', '{}');
+  assert got->>'stamp' <> seen and jsonb_array_length(got->'entries') = 1 and jsonb_array_length(got->'weigh_ins') = 1, 'the file''s days, and a new stamp';
+  update public.entries set kcal = 500, updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b9';
+  assert public.log_stamp() <> got->>'stamp', 'an edit changes the stamp';
+  got := public.import_seen('2026-10-01', '2026-10-03', '{}');
+  insert into public.targets (id, effective_from, kcal, protein_g, source) values ('00000000-0000-0000-0000-0000000000b9', '2026-10-05', 2000, 100, 'manual');
+  assert public.log_stamp() <> got->>'stamp', 'a new goal changes the stamp';
+  delete from public.targets where id = '00000000-0000-0000-0000-0000000000b9';
+  delete from public.entries where id = '00000000-0000-0000-0000-0000000000b9';
+  assert public.log_stamp() = seen, 'the same log has the same stamp';
+
+  assert public.import_log(a, seen, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'import counts';
+  assert public.import_log(a, seen, foods, weights, goals) = '{"foods":3,"weights":2,"goals":1}', 'a retry says the same';
+  assert (select count(*) - (select e from counts) from public.entries) = 3, 'a retry adds nothing';
+  assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'the weight typed in the app stays';
+  assert (select (source, fat_g is null, kcal) = ('app', true, 510.0) from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'saved as the app, unknown fat stays unknown';
+  begin
+    perform public.import_log(b, public.log_stamp(), foods, weights, goals);
+    raise exception 'a second copy of the same review should fail';
+  exception when raise_exception then
+    if sqlerrm <> 'changed_since_review' then raise; end if;
+  end;
+  begin
+    perform public.import_log(b, public.log_stamp(), '[]', '[]', '[]');
+    raise exception 'an empty import should fail';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- A food moved to another day is still found by its id.
+  update public.entries set log_date = '2026-11-20', updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b2';
+  assert jsonb_array_length(public.import_seen('2026-10-01', '2026-10-03', array['00000000-0000-0000-0000-0000000000b2'::uuid])->'entries') = 3, 'a moved food is seen';
+  assert jsonb_array_length(public.import_seen('2026-10-01', '2026-10-03', '{}')->'entries') = 2, 'and only for the file it came from';
+
+  -- Undo keeps what was changed or deleted since, and takes out the rest.
+  update public.entries set kcal = 310, updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b2';
+  update public.entries set deleted_at = now(), updated_at = now() + interval '1 second' where id = '00000000-0000-0000-0000-0000000000b3';
+  update public.weigh_ins set weight_kg = 78, updated_at = now() + interval '1 second' where log_date = '2026-10-03';
+  assert public.undo_import(a) = '{"removed":3,"kept":3}', 'undo counts, the goal too';
+  assert public.undo_import(a) = '{"removed":0,"kept":0}', 'undo twice does nothing more';
+  assert not exists (select 1 from public.entries where id = '00000000-0000-0000-0000-0000000000b1'), 'undo really removes';
+  assert (select weight_kg from public.weigh_ins where log_date = '2026-10-02') = 80, 'undo leaves the app''s own weight';
+  assert (select count(*) - (select t from counts) from public.targets) = 0, 'undo removes the goal';
+  assert (select count(*) from public.imports) = 0, 'undo removes the import';
+
+  -- What undo took out can come back.
+  assert public.import_log(b, public.log_stamp(), jsonb_build_array(foods->0), jsonb_build_array(weights->0), '[]') = '{"foods":1,"weights":1,"goals":0}', 'import again after undo';
+end $$;
+-- Someone else sees nothing of it and can't undo it. (They can use the same row ids only if those are free.)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+do $$ begin
+  assert (select count(*) from public.imports) = 0, 'other user sees no imports';
+  assert public.import_seen('2026-10-01', '2026-10-03', array['00000000-0000-0000-0000-0000000000b1'::uuid]) @> '{"entries":[],"weigh_ins":[]}', 'other user sees none of the rows';
+  assert public.undo_import('00000000-0000-0000-0000-0000000000c2') = '{"removed":0,"kept":0}', 'other user cannot undo';
+  begin
+    perform public.import_log('00000000-0000-0000-0000-0000000000c2', public.log_stamp(), '[]', '[]', '[]');
+    raise exception 'another user''s import id should fail';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+-- No connected AI app can import or undo, not even by writing to the table.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","client_id":"claude-code-test"}', false);
+do $$ begin
+  begin
+    perform public.import_log(gen_random_uuid(), public.log_stamp(), '[]', '[]', '[]');
+    raise exception 'an AI app must not import';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.undo_import('00000000-0000-0000-0000-0000000000c2');
+    raise exception 'an AI app must not undo an import';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.imports (id) values (gen_random_uuid());
+    raise exception 'an AI app must not write imports';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.imports) = 0, 'an AI app sees no imports';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.imports) = 1, 'the import is still there';
+  assert not has_function_privilege('anon', 'public.import_log(uuid, text, jsonb, jsonb, jsonb)', 'execute'), 'anon cannot import';
+  assert not has_function_privilege('anon', 'public.import_seen(date, date, uuid[])', 'execute'), 'anon cannot look';
+  assert not has_function_privilege('anon', 'public.undo_import(uuid)', 'execute'), 'anon cannot undo';
+  -- Leave no trace for the checks below.
+  delete from public.imports;
+  delete from public.entries where id::text like '00000000-0000-0000-0000-0000000000b%';
+  delete from public.weigh_ins where log_date between '2026-10-01' and '2026-10-03';
+end $$;
+drop table counts;
+
 -- ---------------------------------------------------------------- M5: WHOOP
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
@@ -422,6 +641,40 @@ begin
   perform public.whoop_finish_sync(null, null, null, '[]',
     '[{"external_id":"w-1","log_date":"2026-11-20","type":"Running","minutes":31,"kcal":330,"notes":null}]', null);
   assert (select deleted_at is not null and kcal = 320 from public.workouts where external_id = 'w-1'), 'deleted stays deleted';
+  -- 0008. Changed in WHOOP: updated here, unless it was edited in this app. The older call (no window) removes nothing.
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-2","log_date":"2026-11-20","type":"Yoga","minutes":30,"kcal":100,"notes":null},
+      {"external_id":"w-3","log_date":"2026-11-20","type":"Rowing","minutes":20,"kcal":200,"notes":null},
+      {"external_id":"w-old","log_date":"2026-11-10","type":"Hike","minutes":90,"kcal":600,"notes":null}]', null);
+  assert (select bool_and(not hand_edited) from public.workouts where external_id in ('w-2', 'w-3')), 'imports are not hand edits';
+  update public.workouts set type = 'My row' where external_id = 'w-3';
+  assert (select hand_edited from public.workouts where external_id = 'w-3'), 'edit in the app is marked';
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-2","log_date":"2026-11-20","type":"Pilates","minutes":45,"kcal":180,"notes":null},
+      {"external_id":"w-3","log_date":"2026-11-20","type":"Rowing","minutes":25,"kcal":250,"notes":null}]', null);
+  assert (select type = 'Pilates' and minutes = 45 and kcal = 180 and not hand_edited from public.workouts where external_id = 'w-2'), 'edit in WHOOP arrives';
+  assert (select type = 'My row' and minutes = 20 and kcal = 200 from public.workouts where external_id = 'w-3'), 'edit in the app wins';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-old'), 'no window: nothing removed';
+  -- Deleted in WHOOP: removed inside the window only, never other people's or typed workouts, and not on a failed sync.
+  insert into public.workouts (id, log_date, type, minutes) values ('00000000-0000-0000-0000-0000000000f8', '2026-11-20', 'Typed', 30);
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]', '[]', 'unavailable', '2026-11-18', array[]::text[]);
+  assert (select deleted_at is null from public.workouts where external_id = 'w-2'), 'failed sync removes nothing';
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]', '[]', null, '2026-11-18', array['w-3']);
+  assert (select deleted_at is not null from public.workouts where external_id = 'w-2'), 'deleted in WHOOP goes away';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-3'), 'still in WHOOP stays';
+  assert (select deleted_at is null from public.workouts where external_id = 'w-old'), 'before the window stays';
+  assert (select deleted_at is null from public.workouts where id = '00000000-0000-0000-0000-0000000000f8'), 'typed workout stays';
+  -- WHOOP returns it again: it comes back. The one deleted in the app (w-1) does not.
+  perform public.whoop_begin_sync(0);
+  perform public.whoop_finish_sync(null, null, null, '[]',
+    '[{"external_id":"w-1","log_date":"2026-11-20","type":"Running","minutes":31,"kcal":330,"notes":null},
+      {"external_id":"w-2","log_date":"2026-11-20","type":"Pilates","minutes":45,"kcal":null,"notes":null}]', null, '2026-11-18', array['w-1','w-2','w-3']);
+  assert (select deleted_at is null and kcal = 180 from public.workouts where external_id = 'w-2'), 'back in WHOOP, back here';
+  assert (select deleted_at is not null from public.workouts where external_id = 'w-1'), 'deleted in the app stays deleted';
   -- The app can't write day totals directly.
   begin
     insert into public.whoop_days (log_date, kcal) values ('2026-11-18', 9999);

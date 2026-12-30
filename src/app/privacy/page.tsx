@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Privacy policy · Fitness Tracker" };
 
-const UPDATED = "November 14, 2026";
+const UPDATED = "December 29, 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <Section title="What we store">
         <li>Your email address (from Google sign-in).</li>
         <li>The settings and body stats you enter: sex, birth date, height, activity level, goal, units, time zone.</li>
-        <li>What you log: food entries and notes, saved foods and meals, weigh-ins, workouts and your daily targets.</li>
+        <li>What you log: food entries and notes, saved foods and meals, weigh-ins, workouts and your daily targets. An Excel file you import is read on your device; we store only the rows you add, and which import they came from so you can undo it.</li>
         <li>If you connect a fitness tracker (for example WHOOP): the daily calories burned and workouts it shares, plus the access token needed to fetch them.</li>
       </Section>
 
@@ -38,11 +38,11 @@ export default function PrivacyPage() {
         <li>Only you can read your log. Other users can&apos;t, and the database enforces this for every request.</li>
         <li>The admin page shows only emails and sign-up/last-active dates, never anyone&apos;s food, weight or workouts.</li>
         <li>The people who run the app don&apos;t look at your logs. Like any web service, the servers it runs on could technically see data passing through.</li>
-        <li>We never sell or share your data, and there are no ads, analytics or tracking scripts.</li>
+        <li>We never sell your data, and there are no ads, analytics or tracking scripts. It goes to another company only if you connect one of the apps below.</li>
       </Section>
 
       <Section title="Connected apps">
-        <li><span className="font-medium">Claude:</span> only if you connect it. It can log and read your own entries and correct one; it can&apos;t delete anything or change your settings. Disconnect any time in Settings.</li>
+        <li><span className="font-medium">Claude, ChatGPT and Codex:</span> only if you connect them. They can see your name, email and picture, read your log, targets, saved foods and settings, add entries and correct them; they can&apos;t delete anything or change your settings. What they read is sent to the company that runs them (Anthropic or OpenAI). Disconnect any time in Settings.</li>
         <li><span className="font-medium">WHOOP and other trackers:</span> only if you connect them. We request read-only access to daily calories burned and workouts, and nothing else. We never write to your tracker. Disconnecting deletes the stored access token.</li>
       </Section>
 

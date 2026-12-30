@@ -42,7 +42,7 @@ export function metadataUrl(req: Request & { nextUrl?: URL }): string {
   return `${siteUrl(req)}/.well-known/oauth-protected-resource/api/mcp`;
 }
 
-/** RFC 9728 protected-resource metadata: tells Claude where to sign in. */
+/** RFC 9728 protected-resource metadata: tells an AI app where to sign in. */
 export function protectedResourceMetadata(req: Request & { nextUrl?: URL }) {
   const cfg = getSupabaseConfig();
   return {

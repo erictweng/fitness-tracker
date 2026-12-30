@@ -1,4 +1,5 @@
 import { addDays, weekday } from "./day";
+import { countedOnce } from "./workouts";
 import { targetOn, type DayEntry, type TargetRow } from "./history";
 
 export const HEATMAP_WEEKS = 13;
@@ -22,7 +23,7 @@ export type HeatDay = {
   minutes: number;
 };
 
-export type WorkoutRow = { log_date: string; minutes: number };
+export type WorkoutRow = { log_date: string; minutes: number; source?: string };
 
 /** First day of the grid: the Sunday that puts `today` in the last of `weeks` columns. */
 export function heatmapStart(today: string, weeks = HEATMAP_WEEKS): string {
@@ -48,17 +49,12 @@ export function heatmapDays(o: {
     }
     food.set(e.log_date, d);
   }
-  const moved = new Map<string, { count: number; minutes: number }>();
-  for (const w of o.workouts) {
-    const d = moved.get(w.log_date) ?? { count: 0, minutes: 0 };
-    d.count += 1;
-    d.minutes += w.minutes;
-    moved.set(w.log_date, d);
-  }
+  const moved = new Map<string, WorkoutRow[]>();
+  for (const w of o.workouts) moved.set(w.log_date, [...(moved.get(w.log_date) ?? []), w]);
   const out: HeatDay[] = [];
   for (let date = o.from; date <= o.to; date = addDays(date, 1)) {
     const f = food.get(date);
-    const w = moved.get(date);
+    const w = countedOnce(moved.get(date) ?? []);
     const t = targetOn(o.targets, date);
     out.push({
       date,
@@ -67,8 +63,8 @@ export function heatmapDays(o: {
       proteinUnknown: f?.unknown ?? 0,
       targetKcal: t?.kcal ?? null,
       targetProtein: t?.protein_g ?? null,
-      workouts: w?.count ?? 0,
-      minutes: w?.minutes ?? 0,
+      workouts: w.length,
+      minutes: w.reduce((n, x) => n + x.minutes, 0),
     });
   }
   return out;

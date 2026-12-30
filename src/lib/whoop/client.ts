@@ -73,7 +73,7 @@ async function getPage<T>(cfg: WhoopConfig, token: string, path: string, params:
   return { records: j.records, next_token: j.next_token };
 }
 
-/** All records since `start` (ISO), following next_token. Capped so a bad loop can't run forever. */
+/** All records since `start` (ISO), following next_token. All or nothing: a partial list would look like deleted workouts. */
 async function getAll<T>(cfg: WhoopConfig, token: string, path: string, start: string): Promise<T[]> {
   const out: T[] = [];
   let next: string | undefined;
@@ -82,10 +82,10 @@ async function getAll<T>(cfg: WhoopConfig, token: string, path: string, start: s
     if (next) p.nextToken = next;
     const page = await getPage<T>(cfg, token, path, p);
     out.push(...page.records);
-    if (!page.next_token) break;
+    if (!page.next_token) return out;
     next = page.next_token;
   }
-  return out;
+  throw new WhoopError("bad_response", `${path} never ends`);
 }
 
 export const listCycles = (cfg: WhoopConfig, token: string, start: string) => getAll<WhoopCycle>(cfg, token, "/v2/cycle", start);

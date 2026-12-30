@@ -14,7 +14,7 @@ export function WhoopAutoSync() {
     asked = Date.now();
     let live = true;
     autoSyncWhoop()
-      .then((r) => { if (live && r === "synced") router.refresh(); })
+      .then((r) => { if (live && (r === "synced" || r === "reconnect")) router.refresh(); })
       .catch(() => {});
     return () => { live = false; };
   }, [router]);

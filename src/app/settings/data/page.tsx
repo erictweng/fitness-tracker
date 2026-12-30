@@ -15,6 +15,7 @@ export default async function DataPage() {
       <PageHeader title="Your data" back={{ href: "/settings", label: "Settings" }} beside />
       <section className="rows" data-testid="your-data">
         <a className="row" href="/export" download data-testid="export-link">Export all (zip of CSVs) <Arrow className="text-muted" /></a>
+        <NavigationLink className="row" href="/settings/data/import" prefetch>Import from Excel <Arrow className="text-muted" /></NavigationLink>
         <DeleteAccountForm />
         <details className="text-sm text-muted" data-testid="privacy-note">
           <summary className="row cursor-pointer text-base text-text">Privacy: what&apos;s stored and who can see it</summary>

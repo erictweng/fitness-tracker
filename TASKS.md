@@ -52,7 +52,7 @@
 - [x] agent — Workouts card on Today (add / edit / delete + Undo); burned calories shown for context only; workouts in export + backups
 - [x] agent — Tests: DB checks for Claude-token limits; e2e of the full OAuth flow, tools, isolation, retries, Disconnect, app workouts
 - [ ] Eric — run `supabase/migrations/0006_m45_claude_workouts.sql` in the hosted SQL Editor
-- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/CLAUDE-CONNECTOR.md)
+- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/AI-APPS.md)
 - [ ] Eric — merge the M4.5 PR, then connect Claude and log a real meal
 
 ## Audit fixes (2026-11-14, branch `audit-fixes`)
@@ -69,7 +69,7 @@
 - [x] agent — OAuth connect/callback (state cookie), token encryption, refresh with rotation, paged cycle/workout fetch, sync on Today open + Sync now, Disconnect (revokes at WHOOP)
 - [x] agent — Today WHOOP card (burned, eaten − burned), WHOOP workouts "via WHOOP", no double counting, 14-day burn in weekly suggestions, export `whoop_days.csv`
 - [x] agent — Tests: unit (day rules, average burn, crypto), DB checks, e2e vs fake WHOOP; mutation-checked
-- [ ] Eric — run `supabase/migrations/0007_m5_whoop.sql` in the hosted SQL Editor, merge the PR, connect WHOOP in Settings
+- [x] Eric — connected WHOOP on the live app (2026-12-28)
 - [ ] Eric + agent — after a week: compare the app's burned numbers with the WHOOP app's Calories
 
 ## History heat map (2026-12-26, branch `history-heatmap`)
@@ -119,5 +119,26 @@
 - [x] agent — Letting go of the mouse outside a sheet no longer closes it and loses what was typed
 - [x] agent — `DESIGN.md`; browser test for the desktop layout
 - [x] Derek — approved the look; live on Terra since 2026-12-27
-- [ ] Eric — review and merge the combined branch, `desktop-combined`
+- [x] Eric — approved the combined branch; agent merged PR #15, skipping the review rule with his OK
 - [x] agent — joined it with #14; phone unchanged, desktop checked at 1024 and 1440
+
+## WHOOP reliability (2026-12-28, branch `whoop-reliable`)
+- [x] agent — no missing days after a break, honest import result, Reconnect on the Calendar, load errors shown, WHOOP edits and deletes arrive, typed + WHOOP workouts count once
+- [x] agent — migration 0008 with database checks
+- [ ] Eric — run `supabase/migrations/0008_whoop_updates.sql` in the hosted SQL Editor
+- [ ] Eric + agent — compare 3 finished days with Calories in the WHOOP app
+
+## ChatGPT and Codex (2026-12-29, branch `feat/ai-apps`)
+- [x] agent — ChatGPT's return addresses allowed, look-alikes refused; Codex already fits the local-tool rule
+- [x] agent — Migration 0009: entries say which AI app logged them; same limits for all three
+- [x] agent — Settings → AI apps with steps for each; consent page, privacy policy and docs name all three
+- [x] agent — Tests: address rules, database checks, browser test for the ChatGPT and Codex sign-in
+- [ ] Eric — run `supabase/migrations/0009_ai_apps.sql` in the hosted SQL Editor
+- [ ] Derek — connect the real ChatGPT and Codex and log one food with each
+
+## Import from Excel (2026-12-29, branch `feat/excel-import`, on top of `feat/ai-apps`)
+- [x] agent — Reading rules with unit tests; checked against a real log: every day's calories and protein match the file's own totals
+- [x] agent — Migration 0010: import and undo in one step each, never from an AI app
+- [x] agent — Settings → Your data → Import from Excel: review, import, undo
+- [ ] Eric — run `supabase/migrations/0010_excel_import.sql` (after 0009) in the hosted SQL Editor
+- [ ] Derek — import the real file once it's live

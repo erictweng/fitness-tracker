@@ -10,7 +10,9 @@ without signing in again. Nothing is ever written to WHOOP.
 - **Workouts:** WHOOP workouts appear in the Workouts card marked "via WHOOP" with their strain.
   When WHOOP is connected, the day's burn is WHOOP's day total, which already includes every
   workout, so a run logged by hand or through Claude is never counted twice. Deleting a WHOOP
-  workout keeps it deleted on later syncs.
+  workout keeps it deleted on later syncs. Edits and deletes made in WHOOP arrive here, except on
+  workouts you edited in this app. A typed workout within 10 minutes of a WHOOP one that day is
+  treated as the same one: both are listed, only WHOOP's counts.
 - **Weekly suggestion:** once there are 7+ finished days in the last 14, suggestions use
   WHOOP's average daily burn instead of the formula estimate (still never below resting burn
   on a cut). Suggestions are never applied automatically.
@@ -20,7 +22,7 @@ without signing in again. Nothing is ever written to WHOOP.
 - `/whoop/connect` → WHOOP's sign-in (state cookie against CSRF) → `/whoop/callback` exchanges
   the code, stores the tokens and imports the last 30 days.
 - Today pulls fresh numbers when it opens if the last sync is more than 10 minutes old
-  (last 3 days each time). WHOOP has no webhook for daily totals, so this is pull-based.
+  (everything since the last sync plus 3 days, at most 30). WHOOP has no webhook for daily totals, so this is pull-based.
 - WHOOP "days" are cycles (wake to next sleep). A cycle counts toward the app day its start
   falls on (your time zone and day-end hour). kcal = kilojoules ÷ 4.184.
 - **Tokens** are encrypted (AES-256-GCM) by the server before they reach the database. The key
@@ -37,7 +39,7 @@ without signing in again. Nothing is ever written to WHOOP.
    `https://fitness-tracker-vert-three.vercel.app/whoop/callback`, scopes `read:cycles` +
    `read:workout`, privacy policy `https://fitness-tracker-vert-three.vercel.app/privacy`.
 2. Vercel env vars (Sensitive, Production + Preview): `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`.
-3. Run `supabase/migrations/0007_m5_whoop.sql` in the Supabase SQL Editor.
+3. Run `supabase/migrations/0007_m5_whoop.sql`, then `0008_whoop_updates.sql`, in the Supabase SQL Editor.
 
 Connecting only works on the address registered as the redirect URL (the production domain),
 not on preview deployments. When the site moves to its own domain, add that callback URL in

@@ -22,7 +22,7 @@ type Props = {
   workouts: WorkoutRow[];
   latestKg: number | null;
   suggestion: { kcal: number; protein: number; fromKcal: number; fromProtein: number; burnSource: "formula" | "whoop" } | null;
-  whoop: { connected: boolean; day: DayRow | null };
+  whoop: { connected: boolean; revoked: boolean; failed: boolean; day: DayRow | null };
   /** Month heat map and averages; streams in after the rest. */
   trend: Promise<Trend | null>;
 };
@@ -50,7 +50,7 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
                 <Arrow />
               </span>
             </NavigationLink>
-            {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} isToday={isToday} />}
+            {(whoop.connected || whoop.day) && <EnergyLine eaten={totals(entries).kcal} day={whoop.day} failed={whoop.failed} revoked={whoop.revoked && isToday} isToday={isToday} />}
           </div>
         }
       >
@@ -71,11 +71,20 @@ export function TodayView({ profile, date, today, target, entries, workouts, lat
 }
 
 /** WHOOP's burn for the day and eaten − burned. Context only: the calorie target never changes. */
-function EnergyLine({ eaten, day, isToday }: { eaten: number; day: DayRow | null; isToday: boolean }) {
+function EnergyLine({ eaten, day, failed, revoked, isToday }: { eaten: number; day: DayRow | null; failed: boolean; revoked: boolean; isToday: boolean }) {
+  if (revoked) {
+    return (
+      <NavigationLink href="/settings/whoop" className="row" data-testid="energy">
+        <span>WHOOP</span>
+        <span className="flex items-center gap-2 text-sm text-warn">Reconnect WHOOP <Arrow /></span>
+      </NavigationLink>
+    );
+  }
   const burned = day?.kcal ?? null;
   const net = netKcal(eaten, burned);
   let text: string;
-  if (!day) text = isToday ? "Waiting on WHOOP…" : "No WHOOP data for this day";
+  if (failed) text = "Couldn't load WHOOP";
+  else if (!day) text = isToday ? "Waiting on WHOOP…" : "No WHOOP data for this day";
   else if (burned === null) text = "Waiting on WHOOP to score this day";
   else text = `Burned ${burned.toLocaleString("en-US")} kcal${day.in_progress ? " so far" : ""}`;
   return (

@@ -41,8 +41,8 @@ export async function loadDayEntries(supabase: SupabaseClient, from: string, to:
 }
 
 export async function loadWorkoutMinutes(supabase: SupabaseClient, from: string, to: string): Promise<WorkoutRow[]> {
-  const rows = await loadRange(supabase, "workouts", "log_date, minutes", from, to);
-  return rows.map((w) => ({ log_date: String(w.log_date), minutes: Number(w.minutes) }));
+  const rows = await loadRange(supabase, "workouts", "log_date, minutes, source", from, to);
+  return rows.map((w) => ({ log_date: String(w.log_date), minutes: Number(w.minutes), source: String(w.source) }));
 }
 
 /** One day's food, in the order it was logged. */

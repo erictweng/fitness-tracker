@@ -4,7 +4,7 @@ import { isUuid } from "@/lib/form";
 import { getProfile, requiredMacros, targetFor, todayFor, type Profile } from "@/lib/profile";
 import { isIsoDate, mealFor, MEALS, type Meal } from "@/lib/domain/day";
 import { parseEntry, totals } from "@/lib/domain/entries";
-import { burned, parseWorkout } from "@/lib/domain/workouts";
+import { burned, countedOnce, parseWorkout } from "@/lib/domain/workouts";
 import { fromDisplayWeight, toDisplayWeight, type WeightUnit } from "@/lib/domain/units";
 import { latestWeighIn } from "@/lib/suggest";
 import { loadPicker } from "@/lib/foods-data";
@@ -12,6 +12,7 @@ import { loadPicker } from "@/lib/foods-data";
 /** Errors the model should read and act on (shown to it as a tool error, not a crash). */
 export class ToolError extends Error {}
 
+/** Which app logged a row is stamped by the database from the connection (migration 0009), never sent from here. */
 export type Ctx = { supabase: SupabaseClient; userId: string };
 
 async function profileOf(ctx: Ctx): Promise<Profile> {
@@ -43,7 +44,7 @@ const ENTRY_COLS = "id, log_date, meal, name, kcal, protein_g, fat_g, carbs_g, n
 type EntryRowDb = { id: string; log_date: string; meal: string; name: string; kcal: unknown; protein_g: unknown; fat_g: unknown; carbs_g: unknown; notes: string | null; source: string };
 const entryOut = (e: EntryRowDb) => ({
   id: e.id, date: e.log_date, meal: e.meal, name: e.name, kcal: Number(e.kcal), protein_g: n(e.protein_g),
-  fat_g: n(e.fat_g), carbs_g: n(e.carbs_g), notes: e.notes, via: e.source === "claude" ? "claude" : "app",
+  fat_g: n(e.fat_g), carbs_g: n(e.carbs_g), notes: e.notes, via: e.source,
 });
 
 // ------------------------------------------------------------------ get_day
@@ -73,7 +74,7 @@ export async function getDay(ctx: Ctx, args: { date?: string }) {
     left: target ? { kcal: target.kcal - t.kcal, protein_g: Math.round((target.protein_g - t.protein) * 10) / 10 } : null,
     entries: entries.map(entryOut),
     workouts,
-    workout_kcal_burned: burned(workouts).kcal,
+    workout_kcal_burned: burned(countedOnce(workoutsRes.data ?? [])).kcal,
     note: "Workout calories are context only; they never raise the calorie target.",
     latest_weight: weigh ? { date: weigh.log_date, value: toDisplayWeight(weigh.weight_kg, unit), unit } : null,
     settings: { weight_unit: unit, required: requiredMacros(p) },
@@ -110,7 +111,7 @@ export async function logFood(ctx: Ctx, a: FoodArgs) {
   const id = pickId(a.entry_id);
   const { error } = await ctx.supabase
     .from("entries")
-    .upsert({ id, log_date: date, meal, ...value, source: "claude" }, { onConflict: "id", ignoreDuplicates: true });
+    .upsert({ id, log_date: date, meal, ...value }, { onConflict: "id", ignoreDuplicates: true });
   if (error) {
     console.error("mcp log_food failed", error.code);
     throw new Error("save failed");
@@ -158,7 +159,7 @@ export async function logWeight(ctx: Ctx, a: { weight: number; unit?: string; da
   const kg = Math.round(fromDisplayWeight(Number(a.weight), unit) * 100) / 100;
   if (!Number.isFinite(kg) || kg < 30 || kg > 230) throw new ToolError("That weight is out of range (30–230 kg / 66–507 lb).");
   const date = pickDate(p, a.date);
-  const { data, error } = await ctx.supabase.rpc("save_weigh_in", { p_id: pickId(a.weigh_in_id), p_log_date: date, p_weight_kg: kg, p_source: "claude" });
+  const { data, error } = await ctx.supabase.rpc("save_weigh_in", { p_id: pickId(a.weigh_in_id), p_log_date: date, p_weight_kg: kg });
   if (error) {
     console.error("mcp log_weight failed", error.code);
     throw new Error("save failed");
@@ -180,7 +181,7 @@ export async function logWorkout(ctx: Ctx, a: { type: string; minutes: number; k
   const id = pickId(a.workout_id);
   const { error } = await ctx.supabase
     .from("workouts")
-    .upsert({ id, log_date: date, ...parsed.value, source: "claude" }, { onConflict: "id", ignoreDuplicates: true });
+    .upsert({ id, log_date: date, ...parsed.value }, { onConflict: "id", ignoreDuplicates: true });
   if (error) {
     console.error("mcp log_workout failed", error.code);
     throw new Error("save failed");

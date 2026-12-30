@@ -2,6 +2,26 @@
 
 Newest first. Earlier decisions are in SPEC.md.
 
+- **2026-12-29 — Merge #16, #17 and #18 together, without a separate review of Derek's two (Eric, "Nah, just merge it"):** joined on `all-three`.
+  The hosted database gets 0008, 0009 and 0010 first; the new code needs them.
+
+- **2026-12-28 — WHOOP: fix the six gaps, no extra data (Eric, "Fix 1-6 / Then do step 3 / keep it at A"):** Eric's own WHOOP is connected.
+  Burn and workouts only; no steps, strain totals, recovery or sleep for now. After the fixes, compare finished days with the WHOOP app.
+
+- **2026-12-29 — Import from Excel (Derek):** foods, weights and the calorie and protein goal, from Settings → Your data. The file is read in
+  the browser with `read-excel-file` (SheetJS on npm is outdated, ExcelJS hasn't had a release since 2024). Columns are found by heading
+  ([docs/IMPORT.md](docs/IMPORT.md)); no AI and no cost. One review screen, then all rows or none, and an undo that keeps what was changed since.
+  The log tables don't change: each import remembers the ids it added (`imports`, migration 0010). A row's id comes from the person and the
+  row, so importing again adds only what's new. Days the file calls incomplete and days already logged in the app are left out unless chosen,
+  because a half-logged day pulls the averages down and the same meal could count twice. Anything unclear is listed, never guessed, and
+  the import saves exactly the rows that were on screen or nothing.
+
+- **2026-12-29 — ChatGPT and Codex can connect (Derek):** same connector and the same limits as Claude. Entries say which app
+  logged them. We tell the apps apart by where they send the user back. Claude Code and Codex both go back to your own computer,
+  so there we go by the name they give, say so on the consent page, and refuse other names. An app allowed earlier now gets the same
+  address check as a new one. "Via" names the app that logged an entry or last corrected it, as before. Settings → Claude is now AI apps.
+  The WHOOP pull request (#16) uses migration 0008, so this one is 0009; either can go first.
+
 - **2026-12-27 — #14 first, then Derek's desktop work on top (Eric, "Let's do A"):** joined on `desktop-combined`; Derek's branch is untouched.
   Phone screens are the same as #14, pixel for pixel. Where the two disagreed: the phone keeps one line for workouts and the desktop
   gets Derek's list; the reading floats over the month on both; a new suggested target is one line on both.
