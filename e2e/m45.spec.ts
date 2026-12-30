@@ -14,19 +14,20 @@ const MCP = `${APP}/api/mcp`;
 const CALLBACK = "http://127.0.0.1:3999/callback"; // stands in for https://claude.ai/api/mcp/auth_callback
 const J = "jules@e2e.test";
 const K = "kai@e2e.test";
+const L = "lou@e2e.test";
 const LA = "America/Los_Angeles";
 
 test.describe.configure({ mode: "serial" });
 
 const b64url = (b: Buffer) => b.toString("base64url");
 
-async function registerClient(name: string, redirect = CALLBACK) {
+async function registerClient(name: string, ...redirects: string[]) {
   const res = await fetch(`${sb.API_URL}/auth/v1/oauth/clients/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       client_name: name,
-      redirect_uris: [redirect],
+      redirect_uris: redirects.length ? redirects : [CALLBACK],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -36,39 +37,43 @@ async function registerClient(name: string, redirect = CALLBACK) {
   return (await res.json()) as { client_id: string };
 }
 
-/** Runs the browser half of the OAuth flow as a signed-in user and returns an access token. */
-async function connect(page: Page, clientId: string, opts: { approve: boolean } = { approve: true }) {
-  const verifier = b64url(randomBytes(32));
-  const challenge = b64url(createHash("sha256").update(verifier).digest());
-  const state = b64url(randomBytes(8));
-  let callback: URL | null = null;
-  await page.route("http://127.0.0.1:3999/**", async (route) => {
-    callback = new URL(route.request().url());
-    await route.fulfill({ status: 200, body: "back in Claude" });
-  });
+/** Where an app sends the browser to ask for access. */
+function askUrl(clientId: string, { redirect = CALLBACK, scope = "email", state = "s", verifier = "v".repeat(43) } = {}) {
   const authorize = new URL(`${sb.API_URL}/auth/v1/oauth/authorize`);
   for (const [k, v] of Object.entries({
-    response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge,
-    code_challenge_method: "S256", state, scope: "email", resource: MCP,
+    response_type: "code", client_id: clientId, redirect_uri: redirect, code_challenge: b64url(createHash("sha256").update(verifier).digest()),
+    code_challenge_method: "S256", state, scope, resource: MCP,
   })) authorize.searchParams.set(k, v);
-  await page.goto(authorize.toString());
+  return authorize.toString();
+}
+
+/** Runs the browser half of the OAuth flow as a signed-in user and returns its tokens. */
+async function connect(page: Page, clientId: string, { approve = true, redirect = CALLBACK, scope = "email" } = {}) {
+  const verifier = b64url(randomBytes(32));
+  const state = b64url(randomBytes(8));
+  let callback: URL | null = null;
+  await page.route(`${new URL(redirect).origin}/**`, async (route) => {
+    callback = new URL(route.request().url());
+    await route.fulfill({ status: 200, body: "back in the app" });
+  });
+  await page.goto(askUrl(clientId, { redirect, scope, state, verifier }));
   await expect(page).toHaveURL(/\/oauth\/consent\?authorization_id=/);
   await expect(page.getByTestId("consent-title")).toContainText("Allow");
-  await page.getByRole("button", { name: opts.approve ? "Allow" : "Deny" }).click();
+  await page.getByRole("button", { name: approve ? "Allow" : "Deny" }).click();
   await expect.poll(() => callback !== null, { timeout: 15_000 }).toBe(true);
   const cb = callback as unknown as URL;
   expect(cb.searchParams.get("state")).toBe(state);
-  if (!opts.approve) return { denied: cb.searchParams.get("error") };
+  if (!approve) return { denied: cb.searchParams.get("error") };
   const code = cb.searchParams.get("code");
   expect(code).toBeTruthy();
   const tok = await fetch(`${sb.API_URL}/auth/v1/oauth/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code: code!, redirect_uri: CALLBACK, client_id: clientId, code_verifier: verifier }),
+    body: new URLSearchParams({ grant_type: "authorization_code", code: code!, redirect_uri: redirect, client_id: clientId, code_verifier: verifier, resource: MCP }),
   });
   const body = await tok.json();
   expect(tok.status, JSON.stringify(body)).toBe(200);
-  return { token: body.access_token as string };
+  return { token: body.access_token as string, refresh: body.refresh_token as string };
 }
 
 async function mcp(token: string) {
@@ -203,6 +208,66 @@ test("a second user's Claude sees none of the first user's data", async ({ brows
   await ctx.close();
 });
 
+test("ChatGPT and Codex connect, refresh, and log under their own names; same limits", async ({ browser }) => {
+  const { ctx, page } = await setup(browser, L);
+  const uid = await userId(L);
+  // As ChatGPT asks: its own return address for each connection, every scope our sign-in lists, and `resource`.
+  const CHATGPT = "https://chatgpt.com/connector/oauth/e2e_Abc-123";
+  const gpt = await registerClient("ChatGPT", CHATGPT);
+  const first = (await connect(page, gpt.client_id, { redirect: CHATGPT, scope: "openid profile email phone offline_access" })) as { token: string; refresh: string };
+  const refreshed = async (refresh: string, clientId: string) => {
+    expect(refresh).toBeTruthy();
+    const res = await fetch(`${sb.API_URL}/auth/v1/oauth/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh, client_id: clientId, resource: MCP }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    return (await res.json()).access_token as string;
+  };
+  const gptToken = await refreshed(first.refresh, gpt.client_id);
+  // As Codex asks: a page on this computer, with an id at the end.
+  const CODEX = "http://127.0.0.1:3998/callback/abc123";
+  const codex = await registerClient("Codex", CODEX);
+  const second = (await connect(page, codex.client_id, { redirect: CODEX })) as { token: string; refresh: string };
+  const codexToken = await refreshed(second.refresh, codex.client_id);
+
+  for (const [token, via, label] of [[gptToken, "chatgpt", "via ChatGPT"], [codexToken, "codex", "via Codex"]]) {
+    const app = await mcp(token);
+    for (const t of (await app.listTools()).tools) expect(t.annotations, t.name).toMatchObject({
+      openWorldHint: false, readOnlyHint: /^(get|list)_/.test(t.name), ...(/^(edit_entry|log_weight)$/.test(t.name) && { destructiveHint: true }),
+    });
+    const id = crypto.randomUUID();
+    const saved = await call(app, "log_food", { name: `Bowl ${via}`, kcal: 500, protein_g: 30, entry_id: id });
+    expect(saved.error).toBeNull();
+    expect(saved.data.saved).toMatchObject({ via });
+    const direct = createClient(sb.API_URL, sb.PUBLISHABLE_KEY, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+    await direct.from("entries").delete().eq("id", id);
+    await direct.from("connected_apps").update({ app: "claude" }).eq("user_id", uid);
+    const { data } = await admin.from("entries").select("source, deleted_at").eq("id", id).single();
+    expect(data).toEqual({ source: via, deleted_at: null });
+    const { data: saidToBe } = await admin.from("connected_apps").select("client_id, app").eq("user_id", uid).order("app");
+    expect(saidToBe).toEqual([{ client_id: gpt.client_id, app: "chatgpt" }, { client_id: codex.client_id, app: "codex" }]);
+    await page.goto("/foods");
+    await expect(page.getByTestId("entry").filter({ hasText: `Bowl ${via}` })).toContainText(label);
+    await app.close();
+  }
+
+  // Settings names both, and each app has its own steps.
+  await page.goto("/settings/apps");
+  await expect(page.getByTestId("connected-app").filter({ hasText: "ChatGPT" })).toHaveCount(1);
+  await expect(page.getByTestId("connected-app").filter({ hasText: "Codex" })).toHaveCount(1);
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Codex" }).click();
+  await expect(page.getByTestId("mcp-url")).toHaveText(`codex mcp add fitness --url ${MCP}`);
+  await page.getByRole("button", { name: "Disconnect ChatGPT" }).click();
+  await expect(page.getByTestId("connected-app").filter({ hasText: "ChatGPT" })).toHaveCount(0);
+  await expect(mcp(gptToken)).rejects.toThrow();
+  const left = await mcp(codexToken);
+  expect((await call(left, "get_day")).error).toBeNull();
+  await left.close();
+  await ctx.close();
+});
+
 test("disconnecting in Settings stops Claude on the next call", async ({ browser }) => {
   const ctx = await browser.newContext({ timezoneId: LA });
   const page = await ctx.newPage();
@@ -212,7 +277,8 @@ test("disconnecting in Settings stops Claude on the next call", async ({ browser
   const claude = await mcp(token);
   expect((await call(claude, "get_day")).error).toBeNull();
 
-  await page.goto("/settings/claude");
+  await page.goto("/settings/claude"); // the old address still works
+  await expect(page).toHaveURL(/\/settings\/apps$/);
   await expect(page.getByTestId("mcp-url")).toHaveText(MCP);
   await expect(page.getByTestId("connected-app").first()).toContainText("Claude");
   for (let i = await page.getByTestId("connected-app").count(); i > 0; i--) {
@@ -275,15 +341,7 @@ test("lock-down: an app named Claude that returns anywhere else gets no Allow bu
   let leaked = false;
   await page.route("https://evil.test/**", async (route) => { leaked = true; await route.fulfill({ status: 200, body: "phished" }); });
   const evil = await registerClient("Claude", "https://evil.test/api/mcp/auth_callback");
-  const authorizeUrl = (clientId: string, redirect: string) => {
-    const u = new URL(`${sb.API_URL}/auth/v1/oauth/authorize`);
-    u.search = new URLSearchParams({
-      response_type: "code", client_id: clientId, redirect_uri: redirect,
-      code_challenge: b64url(createHash("sha256").update("v".repeat(43)).digest()), code_challenge_method: "S256", state: "s",
-    }).toString();
-    return u.toString();
-  };
-  await page.goto(authorizeUrl(evil.client_id, "https://evil.test/api/mcp/auth_callback"));
+  await page.goto(askUrl(evil.client_id, { redirect: "https://evil.test/api/mcp/auth_callback" }));
   await expect(page.getByTestId("consent-blocked")).toHaveText("This app isn't allowed");
   await expect(page.getByText("evil.test")).toBeVisible();
   await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
@@ -291,12 +349,44 @@ test("lock-down: an app named Claude that returns anywhere else gets no Allow bu
 
   // Forged post: open a legit request, swap in the evil request's id, press Allow.
   const good = await registerClient("Claude");
-  await page.goto(authorizeUrl(good.client_id, CALLBACK));
+  await page.goto(askUrl(good.client_id));
   await expect(page.getByTestId("consent-title")).toBeVisible();
   await page.locator("input[name=authorization_id]").evaluate((el, v) => ((el as HTMLInputElement).value = v), evilAuthId);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByTestId("consent-blocked")).toBeVisible();
   expect(leaked).toBe(false);
   expect(page.url()).not.toContain("evil.test");
+  await ctx.close();
+});
+
+test("lock-down: an app allowed earlier is sent only to an address on the list", async ({ browser }) => {
+  const ctx = await browser.newContext({ timezoneId: LA });
+  const page = await ctx.newPage();
+  await signIn(page, J);
+  const EVIL = "https://evil.test/callback";
+  const { client_id } = await registerClient("Claude", CALLBACK, EVIL);
+  await connect(page, client_id);
+  // Supabase doesn't ask twice: straight back with a code, which is fine for the address on the list.
+  // (Read, not followed: page.route doesn't see where a redirect leads.)
+  const next = async (url: string) => (await page.request.get(url, { maxRedirects: 0 })).headers().location ?? "";
+  expect(await next(await next(askUrl(client_id)))).toMatch(/^http:\/\/127\.0\.0\.1:3999\/callback\?.*code=/);
+  const asked = await next(askUrl(client_id, { redirect: EVIL }));
+  expect(asked).toMatch(/\/oauth\/consent\?authorization_id=/);
+  expect(await next(asked)).toBe("");
+  await page.goto(askUrl(client_id, { redirect: EVIL }));
+  await expect(page.getByTestId("consent-blocked")).toBeVisible();
+  expect(await page.content()).not.toContain("evil.test/callback?code=");
+  await ctx.close();
+});
+
+test("lock-down: another tool on this computer gets no Allow button", async ({ browser }) => {
+  const ctx = await browser.newContext({ timezoneId: LA });
+  const page = await ctx.newPage();
+  await signIn(page, J);
+  await page.goto(askUrl((await registerClient("Some other tool")).client_id));
+  await expect(page.getByTestId("consent-blocked")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+  await page.goto(askUrl((await registerClient("Codex")).client_id));
+  await expect(page.getByText("calls itself Codex")).toBeVisible();
   await ctx.close();
 });

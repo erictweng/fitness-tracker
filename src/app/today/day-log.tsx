@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logDateFor, MEAL_LABEL, mealFor, MEALS, type Meal } from "@/lib/domain/day";
-import { kcalText, macroText, totals, type EntryRow, type Required } from "@/lib/domain/entries";
+import { kcalText, macroText, totals, VIA, type EntryRow, type Required } from "@/lib/domain/entries";
 import { deleteEntry, restoreEntry } from "../entries/actions";
 import { useDay } from "@/app/day-nav";
 import { useFoodLibrary } from "@/app/food-library";
@@ -116,7 +116,7 @@ export function DayLog({ tab, userId, entries, date, timezone, dayEndHour, requi
                       <span className="flex min-w-0 flex-col">
                         <span>{e.name || "Quick add"}</span>
                         <span className="text-xs text-muted">
-                          {e.protein_g === null ? "Protein N/A" : `${e.protein_g}g protein`}{e.source === "claude" && " · via Claude"}
+                          {e.protein_g === null ? "Protein N/A" : `${e.protein_g}g protein`}{VIA[e.source] && ` · ${VIA[e.source]}`}
                         </span>
                         {e.notes && <span className="line-clamp-1 text-xs text-muted" data-testid="entry-notes">{e.notes}</span>}
                       </span>

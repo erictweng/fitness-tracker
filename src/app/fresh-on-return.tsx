@@ -7,7 +7,7 @@ const AWAY_MS = 30_000;
 
 /**
  * Screens are kept for a minute or so to make moving around instant. Coming back to the app after a
- * while loads them again: Claude or another device may have logged something, or it's a new day.
+ * while loads them again: an AI app or another device may have logged something, or it's a new day.
  * Checks for signal first, because a refresh without it replaces the app with the browser's error page.
  */
 export function FreshOnReturn() {

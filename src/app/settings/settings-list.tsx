@@ -25,7 +25,7 @@ export async function SettingsList({ supabase, profile }: { supabase: SupabaseCl
     ],
     [
       { href: "/settings/whoop", label: "WHOOP", value: whoop.failed ? "Couldn't load" : whoop.connected ? (whoop.lastError === "auth" ? "Needs reconnecting" : "Connected") : "Not connected" },
-      { href: "/settings/claude", label: "Claude", value: "" },
+      { href: "/settings/apps", label: "AI apps", value: "" },
     ],
     [{ href: "/settings/data", label: "Your data", value: "Export, delete, privacy" }],
   ];

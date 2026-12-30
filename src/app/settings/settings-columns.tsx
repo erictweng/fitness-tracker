@@ -6,10 +6,10 @@ import { Slide } from "@/app/slide";
 
 const INDEX = "/settings";
 
-/** Phone: a page comes in from the right and the list from the left. Desktop: the list stays, the page beside it fades. */
+/** Phone: a page comes in from the right, and the one it was opened from comes back from the left. Desktop: the list stays, the page beside it fades. */
 function direction(from: string, to: string) {
   if (matchMedia("(min-width: 64rem)").matches) return from === INDEX || to === INDEX ? null : 0;
-  return to === INDEX ? -1 : 1;
+  return from.startsWith(`${to}/`) ? -1 : 1;
 }
 
 /** Phone: the list, or the page opened from it. Desktop: both. At /settings the page is the list itself. */

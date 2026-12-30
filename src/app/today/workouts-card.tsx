@@ -7,7 +7,7 @@ import { Field, TextField } from "@/app/field";
 import { Sheet, type SheetHandle } from "@/app/sheet";
 import { UndoToast, useUndoDelete } from "@/app/undo";
 import { burned, countedOnce, parseWorkout, whoopCopies, WORKOUT_TYPE_MAX } from "@/lib/domain/workouts";
-import { NOTES_MAX } from "@/lib/domain/entries";
+import { NOTES_MAX, VIA } from "@/lib/domain/entries";
 import { deleteWorkout, restoreWorkout, saveWorkout } from "../workouts/actions";
 
 export type WorkoutRow = { id: string; type: string; minutes: number; kcal: number | null; notes: string | null; source: string };
@@ -80,7 +80,7 @@ function WorkoutList({ workouts, whoopBurn, onOpen, testId }: { workouts: Workou
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{w.type}</span>
                 <span className="text-xs text-muted">
-                  {w.minutes} min{w.source === "claude" && " · via Claude"}{w.source === "whoop" && " · via WHOOP"}{copies.has(w) && " · also in WHOOP"}{w.notes && ` · ${w.notes}`}
+                    {w.minutes} min{VIA[w.source] && ` · ${VIA[w.source]}`}{copies.has(w) && " · also in WHOOP"}{w.notes && ` · ${w.notes}`}
                 </span>
               </span>
               <span className="tabular-nums text-sm">{w.kcal === null ? "—" : `${w.kcal} kcal`}</span>

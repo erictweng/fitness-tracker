@@ -70,12 +70,12 @@ by hand in the Supabase SQL Editor; they're all safe to run twice.
   - Claude **can't:** delete anything, change your targets or settings, delete your account, act as
     admin, or see anyone else's data. The database enforces this, not just the app.
   - **Disconnect** in Settings cuts Claude off on its very next request.
-  - How to connect: [docs/CLAUDE-CONNECTOR.md](CLAUDE-CONNECTOR.md).
+  - How to connect: [docs/AI-APPS.md](AI-APPS.md).
 
 ### Security hardening (after M4.5)
-- **Only real Claude can connect.** Anyone can register an app *named* "Claude", so the sign-in
-  approval page checks where the app would send you afterwards. Only Claude's own address (or your own
-  computer, for Claude Code) gets an Allow button; anything else sees "This app isn't allowed".
+- **Only Claude, ChatGPT and Codex can connect.** Anyone can register an app *named* "Claude", so the sign-in
+  approval page checks where the app would send you afterwards. Only Claude's and ChatGPT's own addresses (or your own
+  computer, for Claude Code and Codex) get an Allow button; anything else sees "This app isn't allowed".
 - **Code changes go through review.** The main branch is protected: every change needs a pull request
   passing checks and a review before it goes live.
 - **Backup secrets are locked down:** they can only be used by code that's already been approved.

@@ -52,7 +52,7 @@
 - [x] agent — Workouts card on Today (add / edit / delete + Undo); burned calories shown for context only; workouts in export + backups
 - [x] agent — Tests: DB checks for Claude-token limits; e2e of the full OAuth flow, tools, isolation, retries, Disconnect, app workouts
 - [ ] Eric — run `supabase/migrations/0006_m45_claude_workouts.sql` in the hosted SQL Editor
-- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/CLAUDE-CONNECTOR.md)
+- [ ] Eric — Supabase → Authentication → OAuth Server: enable, path `/oauth/consent`, allow dynamic client registration (docs/AI-APPS.md)
 - [ ] Eric — merge the M4.5 PR, then connect Claude and log a real meal
 
 ## Audit fixes (2026-11-14, branch `audit-fixes`)
@@ -125,5 +125,20 @@
 ## WHOOP reliability (2026-12-28, branch `whoop-reliable`)
 - [x] agent — no missing days after a break, honest import result, Reconnect on the Calendar, load errors shown, WHOOP edits and deletes arrive, typed + WHOOP workouts count once
 - [x] agent — migration 0008 with database checks
-- [ ] Eric — run `supabase/migrations/0008_whoop_updates.sql` in the hosted SQL Editor, then say merge
+- [ ] Eric — run `supabase/migrations/0008_whoop_updates.sql` in the hosted SQL Editor
 - [ ] Eric + agent — compare 3 finished days with Calories in the WHOOP app
+
+## ChatGPT and Codex (2026-12-29, branch `feat/ai-apps`)
+- [x] agent — ChatGPT's return addresses allowed, look-alikes refused; Codex already fits the local-tool rule
+- [x] agent — Migration 0009: entries say which AI app logged them; same limits for all three
+- [x] agent — Settings → AI apps with steps for each; consent page, privacy policy and docs name all three
+- [x] agent — Tests: address rules, database checks, browser test for the ChatGPT and Codex sign-in
+- [ ] Eric — run `supabase/migrations/0009_ai_apps.sql` in the hosted SQL Editor
+- [ ] Derek — connect the real ChatGPT and Codex and log one food with each
+
+## Import from Excel (2026-12-29, branch `feat/excel-import`, on top of `feat/ai-apps`)
+- [x] agent — Reading rules with unit tests; checked against a real log: every day's calories and protein match the file's own totals
+- [x] agent — Migration 0010: import and undo in one step each, never from an AI app
+- [x] agent — Settings → Your data → Import from Excel: review, import, undo
+- [ ] Eric — run `supabase/migrations/0010_excel_import.sql` (after 0009) in the hosted SQL Editor
+- [ ] Derek — import the real file once it's live
